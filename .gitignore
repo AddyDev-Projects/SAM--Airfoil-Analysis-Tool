@@ -15,10 +15,21 @@ ENV/
 .env
 .env.*
 
+# Linters, formatters & test caches
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
 # Type checkers
 .mypy_cache/
 .pyre/
 .pytype/
+
+# Build / Packaging
+build/
+dist/
+*.egg-info/
 
 # VS Code
 .vscode/
@@ -26,18 +37,14 @@ ENV/
 # ==========================
 # OS files
 # ==========================
-
 .DS_Store
 Thumbs.db
 desktop.ini
 
 # ==========================
-# Logs
+# Logs & local temp files
 # ==========================
-
 *.log
-
-# Local generated files
 *.tmp
 *.bak
 *.cache
