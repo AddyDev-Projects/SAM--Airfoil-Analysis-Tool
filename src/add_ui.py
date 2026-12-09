@@ -42,7 +42,7 @@ class AddNACA4StandardFoil(QDialog):
         layout = QVBoxLayout(self)
 
         self.naca_num_input = QLineEdit()
-        self.naca_num_input.setPlaceholderText("NACA Number (e.g. 2412)")
+        self.naca_num_input.setPlaceholderText(f"NACA Number (e.g. {standards.DEFAULT_NACA_4})")
 
         self.naca_num_input.setStyleSheet("""
                                       
@@ -55,7 +55,7 @@ class AddNACA4StandardFoil(QDialog):
         """)
 
         self.re_start_input = QLineEdit()
-        self.re_start_input.setPlaceholderText("Reynolds Number Start (e.g. 100000)")
+        self.re_start_input.setPlaceholderText(f"Reynolds Number Start (e.g. {standards.DEFAULT_RE_START})")
 
         self.re_start_input.setStyleSheet("""
                                       
@@ -68,7 +68,7 @@ class AddNACA4StandardFoil(QDialog):
         """)
 
         self.re_stop_num_input = QLineEdit()
-        self.re_stop_num_input.setPlaceholderText("Reynolds Number Stop (e.g. 100000)")
+        self.re_stop_num_input.setPlaceholderText(f"Reynolds Number Stop (e.g. {standards.DEFAULT_RE_STOP})")
 
         self.re_stop_num_input.setStyleSheet("""
                                       
@@ -81,7 +81,7 @@ class AddNACA4StandardFoil(QDialog):
         """)
 
         self.re_step_input = QLineEdit()
-        self.re_step_input.setPlaceholderText("Reynolds Number Step (e.g. 10000)")
+        self.re_step_input.setPlaceholderText(f"Reynolds Number Step (e.g. {standards.DEFAULT_RE_STEP})")
 
         self.re_step_input.setStyleSheet("""
                                       
@@ -101,7 +101,7 @@ class AddNACA4StandardFoil(QDialog):
 
         self.color_preview.setStyleSheet(f"""
             QFrame {{
-                background-color: {self.selected_color if hasattr(self, 'selected_color') else '#4CAF50'};
+                background-color: {self.selected_color if hasattr(self, 'selected_color') else standards.DEFAULT_COLOR};
                 border-radius: 10px;
                 border: 1px solid rgba(255,255,255,0.15);
             }}
@@ -176,7 +176,7 @@ class AddNACA4StandardFoil(QDialog):
 
             self.color_preview.setStyleSheet(f"""
             QFrame {{
-                background-color: {self.selected_color if hasattr(self, 'selected_color') else '#4CAF50'};
+                background-color: {self.selected_color if hasattr(self, 'selected_color') else standards.DEFAULT_COLOR};
                 border-radius: 10px;
                 border: 1px solid rgba(255,255,255,0.15);
             }}
@@ -186,15 +186,15 @@ class AddNACA4StandardFoil(QDialog):
 
     def add_foil(self) -> None:
 
-        naca_num = self.naca_num_input.text() if self.naca_num_input.text() else "2412"
+        naca_num = self.naca_num_input.text() if self.naca_num_input.text() else standards.DEFAULT_NACA_4
 
-        re_start = self.re_start_input.text() if self.re_start_input.text() else "100000"
+        re_start = self.re_start_input.text() if self.re_start_input.text() else standards.DEFAULT_RE_START
 
-        re_stop = self.re_stop_num_input.text() if self.re_stop_num_input.text() else "100000"
+        re_stop = self.re_stop_num_input.text() if self.re_stop_num_input.text() else standards.DEFAULT_RE_STOP
 
-        re_step = self.re_step_input.text() if self.re_step_input.text() else "10000"
+        re_step = self.re_step_input.text() if self.re_step_input.text() else standards.DEFAULT_RE_STEP
 
-        color = self.selected_color if hasattr(self, 'selected_color') else "#4CAF50"
+        color = self.selected_color if hasattr(self, 'selected_color') else standards.DEFAULT_COLOR
 
         try:
              

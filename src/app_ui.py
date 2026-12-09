@@ -216,8 +216,6 @@ class AnalysisWindow(QMainWindow):
 
         super().__init__()
 
-        FoilUtils.clean()
-
         self.setWindowTitle("SAM - Airfoil Analysis")
 
         self.setStyleSheet("background-color: #20252B;")
@@ -418,30 +416,24 @@ class AnalysisWindow(QMainWindow):
 
 
     def run_thread_task(self, running_func: Callable[..., Any], update_func: Callable[..., None], finishing_func: Callable[..., None]) -> None:
-
-        if self.analysis_thread == None and self.analysis_worker == None:
-
+        if self.analysis_thread is None and self.analysis_worker is None:
             self.analysis_thread = QThread()
-
             self.analysis_worker = Worker(running_func)
-
             self.analysis_worker.moveToThread(self.analysis_thread)
 
             self.analysis_thread.started.connect(self.analysis_worker.run)
-
-            self.analysis_worker.finished.connect(finishing_func)
-
-            self.analysis_worker.finished.connect(self.analysis_thread.quit)
-
             self.analysis_worker.progress.connect(update_func)
 
+            self.analysis_worker.finished.connect(finishing_func)
+            self.analysis_worker.finished.connect(self.analysis_thread.quit)
             self.analysis_worker.finished.connect(self.analysis_worker.deleteLater)
 
-            self.analysis_thread.finished.connect(self.analysis_thread.deleteLater)
-
-            self.analysis_thread.finished.connect(self.cleanup_thread_refs)
-
             self.analysis_worker.error.connect(self.task_error)
+            self.analysis_worker.error.connect(self.analysis_thread.quit)
+            self.analysis_worker.error.connect(self.analysis_worker.deleteLater)
+
+            self.analysis_thread.finished.connect(self.analysis_thread.deleteLater)
+            self.analysis_thread.finished.connect(self.cleanup_thread_refs)
 
             self.analysis_thread.start()
 
@@ -605,18 +597,12 @@ class AnalysisWindow(QMainWindow):
 
 
     def delete_airfoil(self, deleted_card_index: int) -> None:
-
-        i = deleted_card_index
-
-        self.cl_a_plot.remove_plot(i)
-
-        self.cd_a_plot.remove_plot(i)
-
-        self.cm_a_plot.remove_plot(i)
-
-        self.cd_cl_plot.remove_plot(i)
-
-        self.foil_plot.remove_plot(i)
+        if deleted_card_index < len(self.cl_a_plot.plot_data.plot_blocks):
+            self.cl_a_plot.remove_plot(deleted_card_index)
+            self.cd_a_plot.remove_plot(deleted_card_index)
+            self.cm_a_plot.remove_plot(deleted_card_index)
+            self.cd_cl_plot.remove_plot(deleted_card_index)
+            self.foil_plot.remove_plot(deleted_card_index)
 
     def closeEvent(self, event):
 
@@ -935,29 +921,64 @@ class AnalysisWindow(QMainWindow):
             self.windows.append(window)
 
             window.showMaximized()
-            
-            
-        
-            
-        
 
-            
+    def _apply_analysis_result(
+        self,
+        result: tuple[list[NDArray[np.float64]], list[NDArray[np.float64]], list[NDArray[np.float64]], list[NDArray[np.float64]], list[float], AirFoil],
+        update_index: int | None = None,
+    ) -> None:
+        alpha, cl, cd, cm, failed_re, data = result
+        QApplication.restoreOverrideCursor()
 
+        if failed_re:
+            QMessageBox.critical(
+                self,
+                "Convergence Failure",
+                f"Analysis at certain Reynolds numbers failed or exceeded the convergence limit: {failed_re}",
+            )
 
-                
+        x = np.concatenate((data.xu, data.xl[::-1]))
+        y = np.concatenate((data.yu, data.yl[::-1]))
 
-            
+        if update_index is None:
+            self.cl_a_plot.add_plot(PlotBlock(alpha, cl), data.color, data.name, "Alpha (°)", "Cl", "Cl vs. Alpha")
+            self.cd_a_plot.add_plot(PlotBlock(alpha, cd), data.color, data.name, "Alpha (°)", "Cd", "Cd vs. Alpha")
+            self.cm_a_plot.add_plot(PlotBlock(alpha, cm), data.color, data.name, "Alpha (°)", "Cm", "Cm vs. Alpha")
+            self.cd_cl_plot.add_plot(PlotBlock(cd, cl), data.color, data.name, "Cd", "Cl", "Cl vs. Cd")
+            self.foil_plot.add_plot(PlotBlock([x], [y]), data.color, title="Foil shape", equal_aspect=True, name=data.name)
+        else:
+            self.cl_a_plot.update_plot(update_index, PlotBlock(alpha, cl), data.color, data.name)
+            self.cd_a_plot.update_plot(update_index, PlotBlock(alpha, cd), data.color, data.name)
+            self.cm_a_plot.update_plot(update_index, PlotBlock(alpha, cm), data.color, data.name)
+            self.cd_cl_plot.update_plot(update_index, PlotBlock(cd, cl), data.color, data.name)
+            self.foil_plot.update_plot(update_index, PlotBlock([x], [y]), data.color, equal_aspect=True, name=data.name)
 
+        self.progress_dialog.accept()
 
+    def task_error(self, error_msg: str) -> None:
+        QApplication.restoreOverrideCursor()
+        self.adding_airfoil = False
 
+        if hasattr(self, "progress_dialog") and self.progress_dialog is not None:
+            self.progress_dialog.reject()
 
-                    
-        
-            
+        if self.airfoil_update_queue:
+            self.airfoil_update_queue.popleft()
+        elif self.left_panel.cards:
+            self.left_panel.remove_card(self.left_panel.cards[-1])
 
+        QMessageBox.critical(
+            self,
+            "Analysis Failed",
+            f"An error occurred while running XFOIL:\n{error_msg}",
+        )
 
+    def add_task_done(self, result) -> None:
+        self._apply_analysis_result(result)
 
-
+    def update_task_done(self, result) -> None:
+        i = self.airfoil_update_queue.popleft()
+        self._apply_analysis_result(result, update_index=i)
 
     def revert_all_plots(self) -> None:
 
@@ -1011,161 +1032,6 @@ class AnalysisWindow(QMainWindow):
             new_foil_data.alpha_num_step = update_info[1][2]
 
             self.update_airfoil((new_foil_data, old_foil_data, update_info[0]), True)
-
-
-
-
-    def add_task_done(self, result: tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], str, AirFoil]) -> None:
-
-        xu, yu, xl, yl, foil_data_path, data = result
-
-        alpha, cl, cd, cm, failed_Re = [], [], [], [], []
-
-        for re in range(int(data.reynolds_num_start), int(data.reynolds_num_stop + 1), int(data.reynolds_num_step)):
-
-            file_path = (standards.PROJECT_ROOT / f"polar{re}.txt").resolve()
-
-            alpha_i, cl_i, cd_i, cm_i = DataUtils.parse_file(str(file_path))
-
-            alpha.append(alpha_i)
-
-            cd.append(cd_i)
-
-            cl.append(cl_i)
-
-            cm.append(cm_i)
-
-            if file_path.exists():
-
-                file_path.unlink()
-
-        
-        QApplication.restoreOverrideCursor()
-
-
-        with open(str(standards.PROJECT_ROOT / "incomplete_runs.txt"), "r") as file:
-
-            lines = file.readlines()
-
-            for line in lines:
-
-                failed_Re.append(float(line))
-
-
-        file.close()
-
-        (standards.PROJECT_ROOT / "incomplete_runs.txt").resolve().unlink()
-
-
-        if failed_Re:
-
-            msg = QMessageBox(self)
-
-            msg.setIcon(QMessageBox.Icon.Critical)
-
-            msg.setWindowTitle("Convergence Failure")
-
-            msg.setText(f"Analysis at certain reynold's numbers exceeded the convergence limit. These values are plotted till their convergence. The following reynold's numbers caused convergence issues: {failed_Re}")
-
-            msg.exec()
-
-        self.cl_a_plot.add_plot(PlotBlock(alpha, cl), data.color, data.name, "Alpha (°)", "Cl", "Cl vs. Alpha")
-        self.cd_a_plot.add_plot(PlotBlock(alpha, cd), data.color, data.name, "Alpha (°)", "Cd", "Cd vs. Alpha")
-        self.cm_a_plot.add_plot(PlotBlock(alpha, cm), data.color, data.name, "Alpha (°)", "Cm", "Cm vs. Alpha")
-        self.cd_cl_plot.add_plot(PlotBlock(cd, cl), data.color, data.name, "Cd", "Cl", "Cl vs. Cd")
-
-        x = np.concatenate((xu, xl[::-1]))
-
-        y = np.concatenate((yu, yl[::-1]))
-
-        self.foil_plot.add_plot(PlotBlock([x], [y]), data.color, title = "Foil shape", equal_aspect=True, name = data.name)
-
-        self.progress_dialog.accept()
-
-        if data.is_standard_foil():
-
-            Path(foil_data_path).unlink()
-
-
-
-    def task_error(self, data: AirFoil) -> None:
-
-        print(data)
-
-
-
-    def update_task_done(self, result: tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]) -> None:
-
-        
-        i = self.airfoil_update_queue.popleft()
-
-
-        xu, yu, xl, yl, foil_data_path, data = result
-
-        alpha, cl, cd, cm, failed_Re = [], [], [], [], []
-
-        for re in range(int(data.reynolds_num_start), int(data.reynolds_num_stop + 1), int(data.reynolds_num_step)):
-
-            file_path = (standards.PROJECT_ROOT / f"polar{re}.txt").resolve()
-
-            alpha_i, cl_i, cd_i, cm_i = DataUtils.parse_file(str(file_path))
-
-            alpha.append(alpha_i)
-
-            cd.append(cd_i)
-
-            cl.append(cl_i)
-
-            cm.append(cm_i)
-
-            file_path.unlink()
-
-        
-        QApplication.restoreOverrideCursor()
-
-
-        with open(standards.PROJECT_ROOT / "incomplete_runs.txt", "r") as file:
-
-            lines = file.readlines()
-
-            for line in lines:
-
-                failed_Re.append(float(line))
-
-
-            if failed_Re:
-
-                msg = QMessageBox(self)
-
-                msg.setIcon(QMessageBox.Icon.Critical)
-
-                msg.setWindowTitle("Convergence Failure")
-
-                msg.setText(f"Analysis at certain reynold's numbers exceeded the convergence limit. These values are plotted till their convergence. The following reynold's numbers caused convergence issues: {failed_Re}")
-
-                msg.exec()
-
-        file.close()
-
-        (standards.PROJECT_ROOT / "incomplete_runs.txt").resolve().unlink()
-
-        self.cl_a_plot.update_plot(i, PlotBlock(alpha, cl), data.color, data.name)
-        self.cd_a_plot.update_plot(i, PlotBlock(alpha, cd), data.color, data.name)
-        self.cm_a_plot.update_plot(i, PlotBlock(alpha, cm), data.color, data.name)
-        self.cd_cl_plot.update_plot(i, PlotBlock(cd, cl), data.color, data.name)
-
-        x = np.concatenate((xu, xl[::-1]))
-
-        y = np.concatenate((yu, yl[::-1]))
-
-        self.foil_plot.update_plot(i, PlotBlock([x], [y]), data.color, equal_aspect=True, name = data.name)
-
-        self.progress_dialog.accept()
-
-
-        if Path(foil_data_path).exists():
-
-            Path(foil_data_path).unlink()
 
     def cleanup_thread_refs(self):
 
