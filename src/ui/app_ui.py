@@ -1,4 +1,5 @@
 import copy
+import ctypes
 import json
 import sys
 from collections import deque
@@ -1089,14 +1090,15 @@ class AnalysisWindow(QMainWindow):
 
 
 if __name__ == "__main__":
-    app = QApplication(sys.argv)
+    if sys.platform == "win32":
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            "AddyDev.SAM.AirfoilAnalysis.1"
+        )
 
+    app = QApplication(sys.argv)
     app.setWindowIcon(
         QtGui.QIcon(str(standards.PROJECT_ROOT / "resources" / "app_icon.png"))
     )
-
     window = AnalysisWindow()
-
     window.showMaximized()
-
     sys.exit(app.exec())
