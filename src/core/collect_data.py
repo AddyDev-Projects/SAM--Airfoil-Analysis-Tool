@@ -1,101 +1,64 @@
 from pathlib import Path
+import re
 
 import numpy as np
-
 from numpy.typing import NDArray
+
+_FLOAT_PATTERN = re.compile(r"[+-]?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?")
 
 
 class DataUtils:
 
     @staticmethod
-    def parse_file(file_path: str) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    def parse_file(file_path: Path | str) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+        path = Path(file_path)
+        if not path.is_file():
+            raise FileNotFoundError(f"Polar file not found: {path}")
 
-        alpha = []
-
-        cl = []
-
-        cd = []
-
-        cm = []
+        alpha: list[float] = []
+        cl: list[float] = []
+        cd: list[float] = []
+        cm: list[float] = []
 
         alpha_idx = 0
-
         cl_idx = 1
-
         cd_idx = 2
-
-        cm_idx = 3
-
+        cm_idx = 4
         indexes_found = False
 
-        if Path(file_path).exists():
+        with open(path, "r") as file:
+            for line in file:
+                parts = line.lower().split()
+                if not parts:
+                    continue
 
+                if "alpha" in parts:
+                    try:
+                        alpha_idx = parts.index("alpha")
+                        cl_idx = parts.index("cl")
+                        cd_idx = parts.index("cd")
+                        cm_idx = parts.index("cm")
+                    except ValueError as exc:
+                        raise ValueError("Alpha, Cl, Cd, and Cm are required columns in the file") from exc
+                    indexes_found = True
+                    continue
 
-            try:
+                if not indexes_found or parts[0].startswith("---"):
+                    continue
 
+                nums = _FLOAT_PATTERN.findall(line)
+                required_cols = max(alpha_idx, cl_idx, cd_idx, cm_idx) + 1
+                if len(nums) < required_cols:
+                    continue
 
-                with open(file_path, "r") as file:
+                alpha.append(float(nums[alpha_idx]))
+                cl.append(float(nums[cl_idx]))
+                cd.append(float(nums[cd_idx]))
+                cm.append(float(nums[cm_idx]))
 
-                    data = file.readlines()
-
-                    for line in data:
-
-                        try:
-
-                            parts = line.lower().split()
-
-                            if "alpha" in parts:
-
-                                alpha_idx = parts.index("alpha")
-
-                                cl_idx = parts.index("cl")
-
-                                cd_idx = parts.index("cd")
-
-                                cm_idx = parts.index("cm")
-
-                                indexes_found = True
-
-                                continue
-
-                            if not indexes_found:
-
-                                continue
-
-                            if len(parts) < 3:
-
-                                continue
-
-                            a = float(parts[alpha_idx])
-
-                            l = float(parts[cl_idx])
-
-                            d = float(parts[cd_idx])
-
-                            m = float(parts[cm_idx])
-
-                            alpha.append(a)
-
-                            cl.append(l)
-
-                            cd.append(d)
-
-                            cm.append(m)
-
-                        except:
-
-                            if not indexes_found:
-
-                                raise ValueError("Alpha, Cl, Cd and Cm are required columns in the file")
-
-                            continue
-
-            except:
-
-                raise ValueError("Invalid file path")
-            
-
-        return np.array(alpha), np.array(cl), np.array(cd), np.array(cm)
-
-
-
+        return (
+            np.array(alpha, dtype=np.float64),
+            np.array(cl, dtype=np.float64),
+            np.array(cd, dtype=np.float64),
+            np.array(cm, dtype=np.float64),
+        )

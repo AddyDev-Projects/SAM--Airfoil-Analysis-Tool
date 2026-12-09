@@ -2,6 +2,8 @@ import sys
 
 import copy
 
+from pathlib import Path
+
 from PyQt6.QtWidgets import (
     QApplication, QGridLayout, QMainWindow, QMenuBar, QMessageBox, QWidget, QHBoxLayout, QVBoxLayout,
     QFrame, QScrollArea, QMenu, QDialog
@@ -27,7 +29,7 @@ from src.core.foil_data import AirFoil, FoilUtils, NACA_4_Standard_AirFoil, NACA
 from src.ui.add_ui import AddCustomFoil, AddNACA4StandardFoil, AddNACA5StandardFoil
 from src.ui.save_ui import LoadProject, SaveProject
 from src.ui.support_models import PlotBlock, Worker
-from src.ui.support_widgets import AirfoilCard, PlotWidget, ProgressDialog
+from src.ui.support_widgets import AirfoilCard, MetaProgressDialog, PlotWidget, ProgressDialog
 from src.ui.update_ui import UpdateAlphaBounds
 
 """
@@ -200,6 +202,8 @@ QScrollBar::sub-page:horizontal {
 
 class AnalysisWindow(QMainWindow):
 
+    _open_windows: list["AnalysisWindow"] = []
+
     def __init__(self, import_data: tuple[list[AirFoil], list[bool]]|None = None):
 
         super().__init__()
@@ -221,6 +225,10 @@ class AnalysisWindow(QMainWindow):
         self.analysis_thread: QThread | None = None
 
         self.analysis_worker: Worker | None = None
+
+        AnalysisWindow._open_windows.append(self)
+        self.meta_progress_dialog: MetaProgressDialog | None = None
+        self.meta_completed_count: int = 0
 
         central_widget = QWidget()
 
@@ -263,6 +271,10 @@ class AnalysisWindow(QMainWindow):
         load_project_action: QAction = cast(QAction, file_menu.addAction("Load Project"))
 
         load_project_action.triggered.connect(self.load_project)
+
+        new_project_action = QAction("New Project", self)
+        new_project_action.triggered.connect(self.new_project)
+        file_menu.addAction(new_project_action)
 
         revert_all_plots_action: QAction = cast(QAction, view_menu.addAction("Revert All Plots To Original"))
 
@@ -382,24 +394,25 @@ class AnalysisWindow(QMainWindow):
             self.airfoil_addition_queue_flush()
 
 
+    def new_project(self) -> None:
+        new_window = AnalysisWindow()
+        new_window.showMaximized()
 
 
+    def _finish_meta_progress(self) -> None:
+        if self.meta_progress_dialog is not None:
+            self.meta_progress_dialog.accept()
+            self.meta_progress_dialog = None
+        self.meta_completed_count = 0
 
     def airfoil_addition_queue_flush(self) -> None:
-
         if self.adding_airfoil:
-
             return
-        
-        if not self.airfoil_import_queue:
-
-            self.sync_card_plot_visibility()
-
-            return
-        
-        airfoil, visibility = self.airfoil_import_queue.popleft()
-
-        self.add_airfoil(airfoil, visibility)
+        if self.airfoil_import_queue:
+            airfoil, visibility = self.airfoil_import_queue.popleft()
+            self.add_airfoil(airfoil, visibility)
+        else:
+            self._finish_meta_progress()
 
 
 
@@ -460,67 +473,50 @@ class AnalysisWindow(QMainWindow):
 
             self.airfoil_addition_queue_flush()
 
+    def add_airfoil(self, foil_data: AirFoil, visibility_data: bool | None = None) -> None:
+        for card in self.left_panel.cards:
+            if card.name == foil_data.name:
+                QMessageBox.critical(
+                    self,
+                    "Duplicate Airfoil",
+                    "An airfoil with this name already exists. Please choose a different name.",
+                )
+                if self.meta_progress_dialog is not None:
+                    self.meta_completed_count += 1
+                    self.meta_progress_dialog.complete_airfoil(self.meta_completed_count)
+                self.airfoil_addition_queue_flush()
+                return
 
-
-
-    def add_airfoil(self, foil_data: AirFoil, visibility_data: bool|None = None) -> None:
+            if card.color == foil_data.color:
+                res = QMessageBox.question(
+                    self,
+                    "Duplicate Colour",
+                    "An airfoil with this color already exists and may be difficult to distinguish on the plots. Do you want to keep it like this?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                )
+                if res == QMessageBox.StandardButton.Yes:
+                    break
+                if self.meta_progress_dialog is not None:
+                    self.meta_completed_count += 1
+                    self.meta_progress_dialog.complete_airfoil(self.meta_completed_count)
+                self.airfoil_addition_queue_flush()
+                return
 
         self.adding_airfoil = True
-
-        for card in self.left_panel.cards:
-
-            if card.name == foil_data.name:
-
-                msg = QMessageBox(self)
-
-                msg.setIcon(QMessageBox.Icon.Critical)
-
-                msg.setWindowTitle("Duplicate Airfoil")
-
-                msg.setText("An airfoil with this name already exists. Please choose a different name.")
-
-                msg.exec()
-
-                return
-                
-            elif card.color == foil_data.color:
-
-                res: QMessageBox.StandardButton = QMessageBox.question(self, "Duplicate Colour", "An airfoil with this color already exists and may be difficult to distinguish on the plots. Do you want to keep it like this?", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-
-                if res == QMessageBox.StandardButton.Yes:
-
-                    break
-                    
-                else:
-
-                    return
-
-
-
         card = self.left_panel.add_card(foil_data)
-
-        if visibility_data != None:
-
+        if visibility_data is not None:
             card.toggle_visibility(visibility_data)
 
-
-
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-
         steps = int(((foil_data.reynolds_num_stop - foil_data.reynolds_num_start) / foil_data.reynolds_num_step) + 1)
 
-        self.progress_dialog = ProgressDialog(steps)
-
-        self.run_thread_task(foil_data.run_xfoil_model, self.progress_dialog.update_progress, self.add_task_done)
-
-        self.progress_dialog.show()
-
-        
-
-
-
-
-            
+        if self.meta_progress_dialog is not None:
+            self.meta_progress_dialog.start_airfoil(self.meta_completed_count + 1, steps, foil_data.name)
+            self.run_thread_task(foil_data.run_xfoil_model, self.meta_progress_dialog.update_sub_progress, self.add_task_done)
+        else:
+            self.progress_dialog = ProgressDialog(steps)
+            self.run_thread_task(foil_data.run_xfoil_model, self.progress_dialog.update_progress, self.add_task_done)
+            self.progress_dialog.show()         
 
     def update_airfoil(self, update_info: tuple[AirFoil, AirFoil]|tuple[AirFoil, AirFoil, int], passed_index: bool = False) -> None:
 
@@ -593,20 +589,19 @@ class AnalysisWindow(QMainWindow):
             self.foil_plot.remove_plot(deleted_card_index)
 
     def closeEvent(self, event):
-
         if hasattr(self, "analysis_thread") and self.analysis_thread is not None:
-
             if self.analysis_thread.isRunning():
-
                 QMessageBox.warning(
                     self,
                     "Analysis Running",
                     "Wait for the current analysis to finish."
                 )
-
                 event.ignore()
                 return
 
+        if self in AnalysisWindow._open_windows:
+            AnalysisWindow._open_windows.remove(self)
+        event.accept()
         super().closeEvent(event)
 
 
@@ -670,49 +665,6 @@ class AnalysisWindow(QMainWindow):
             self.foil_plot.toggle_visibility_plot(i, value)
 
 
-    def get_json_data(self) -> dict[str, dict[str, str]]:
-
-        data = {}
-
-        for card in self.left_panel.cards:
-
-            attrs = (
-            "reynolds_num_start",
-            "reynolds_num_stop",
-            "reynolds_num_step",
-            "alpha_num_start",
-            "alpha_num_stop",
-            "alpha_num_step",
-            "type",
-            "color"
-            )
-
-            card_data = {}
-
-            for attr in attrs:
-
-                card_data[attr] = getattr(card.foil_data, attr)
-
-            if not card.foil_data.is_standard_foil():
-
-                card_data["xu"] = card.foil_data.xu.tolist()
-
-                card_data["yu"] = card.foil_data.yu.tolist()
-
-                card_data["xl"] = card.foil_data.xl.tolist()
-
-                card_data["yl"] = card.foil_data.yl.tolist()
-
-
-
-            card_data["hidden"] = card.hidden
-
-            data[card.name] = card_data
-
-        return data
-
-
-
     def save_project(self, save_as: bool = False) -> None:
 
         data = self.get_json_data()
@@ -763,152 +715,167 @@ class AnalysisWindow(QMainWindow):
             msg.exec()
 
 
-    def load_project(self):
+    def get_json_data(self) -> dict[str, dict[str, Any]]:
+        data = {}
 
-        failed_foils = []
-
-        dialog = LoadProject()
-
-        if dialog.exec():
-
-
-            file_path = dialog.file_path
-
-            data = {}
-
-            foils = []
-
-            visibility_data = []
-
-            try:
-
-                with open(file_path, "r") as file:
-
-                    data = json.load(file)
-
-            except json.JSONDecodeError:
-
-                msg = QMessageBox(self)
-
-                msg.setIcon(QMessageBox.Icon.Critical)
-
-                msg.setWindowTitle("Corrupted File")
-
-                msg.setText("Project file is corrupted or malformed")
-
-                msg.exec()
-
-                return
-            
-            except:
-
-                msg = QMessageBox(self)
-
-                msg.setIcon(QMessageBox.Icon.Critical)
-
-                msg.setWindowTitle("Read Error")
-
-                msg.setText("File could not be read. Check if the file has read permissions.")
-
-                msg.exec()
-
-                return
-            
-            required_standard_keys = {
-                "type",
-                "color"
-            }
-
-            required_custom_keys = {
+        for card in self.left_panel.cards:
+            attrs = (
+                "reynolds_num_start",
+                "reynolds_num_stop",
+                "reynolds_num_step",
+                "alpha_num_start",
+                "alpha_num_stop",
+                "alpha_num_step",
                 "type",
                 "color",
-                "xu",
-                "yu",
-                "xl",
-                "yl"
-            }
+            )
 
-            for name, foil_data in data.items():
+            card_data: dict[str, Any] = {}
+            for attr in attrs:
+                card_data[attr] = getattr(card.foil_data, attr)
 
-                if not required_standard_keys.issubset(foil_data):
+            if hasattr(card.foil_data, "naca_num"):
+                card_data["naca_num"] = getattr(card.foil_data, "naca_num")
 
-                    failed_foils.append(name)
+            if not card.foil_data.is_standard_foil():
+                card_data["xu"] = card.foil_data.xu.tolist()
+                card_data["yu"] = card.foil_data.yu.tolist()
+                card_data["xl"] = card.foil_data.xl.tolist()
+                card_data["yl"] = card.foil_data.yl.tolist()
 
-                    continue
+            card_data["hidden"] = card.hidden
+            data[card.name] = card_data
 
-                foil_type = foil_data["type"]
+        return data
 
-                if foil_type == standards.CUSTOM_AIRFOIL:
+    def clear_workspace(self) -> None:
+        self.airfoil_import_queue.clear()
+        self.airfoil_update_queue.clear()
+        self._finish_meta_progress()
 
-                    if not required_custom_keys.issubset(foil_data):
+        while self.left_panel.cards:
+            self.left_panel.remove_card(self.left_panel.cards[-1])
 
-                        failed_foils.append(name)
+        self.cl_a_plot.clear_plot()
+        self.cd_a_plot.clear_plot()
+        self.cm_a_plot.clear_plot()
+        self.cd_cl_plot.clear_plot()
+        self.foil_plot.clear_plot()
 
-                        continue
-                
-                foil_color = foil_data["color"]
+    def _load_project_data(self, airfoils_raw: list[dict[str, Any]]) -> None:
+        parsed_items: list[tuple[AirFoil, bool]] = []
 
-                hidden = foil_data.get("hidden", True)
-
-                re_start = foil_data.get("reynolds_num_start", standards.DEFAULT_RE_START)
-
-                re_stop = foil_data.get("reynolds_num_stop", standards.DEFAULT_RE_STOP)
-                
-                re_step = foil_data.get("reynolds_num_step", standards.DEFAULT_RE_STEP)
-
-                alpha_start = foil_data.get("alpha_num_start", standards.DEFAULT_START_ALPHA)
-
-                alpha_stop = foil_data.get("alpha_num_stop", standards.DEFAULT_STOP_ALPHA)
-
-                alpha_step = foil_data.get("alpha_num_step", standards.DEFAULT_STEP_ALPHA)
-
-                airfoil = ""
-
-
-                if foil_type == standards.NACA_4_AIRFOIL:
-
-                    naca_num = name.split()[1]
-
-                    airfoil = NACA_4_Standard_AirFoil(naca_num, re_start, re_stop, re_step, foil_color, alpha_start, alpha_stop, alpha_step)
-
-                elif foil_type == standards.NACA_5_AIRFOIL:
-
-                    naca_num = name.split()[1]
-
-                    airfoil = NACA_5_Standard_Airfoil(naca_num, re_start, re_stop, re_step, foil_color, alpha_start, alpha_stop, alpha_step)
-
-                elif foil_type == standards.CUSTOM_AIRFOIL:
-
-                    airfoil = AirFoil(name, re_start, re_stop, re_step, foil_color, alpha_start, alpha_stop, alpha_step)
-
-                    airfoil.set_coordinates(np.array(foil_data["xu"]), np.array(foil_data["yu"]), np.array(foil_data["xl"]), np.array(foil_data["yl"]))
-
-                foils.append(airfoil)
-
-                visibility_data.append(hidden)
-
-
-            if failed_foils:
-
-                msg = QMessageBox.question(self, "Some Foils Failed To Load", f"We couldn’t load some airfoils because essential data was missing:{failed_foils}. \nThe rest were loaded successfully, with default values filled in where needed. \nDo you want to continue?", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-
-                if msg == QMessageBox.StandardButton.No:
-
-                    return
-            
+        for item in airfoils_raw:
+            foil_type = item["type"]
+            if foil_type == standards.NACA_4_AIRFOIL:
+                naca_num = item.get("naca_num") or item["name"].split()[-1]
+                foil: AirFoil = NACA_4_Standard_AirFoil(
+                    naca_num,
+                    item["reynolds_num_start"],
+                    item["reynolds_num_stop"],
+                    item["reynolds_num_step"],
+                    item["color"],
+                    item.get("alpha_num_start", standards.DEFAULT_START_ALPHA),
+                    item.get("alpha_num_stop", standards.DEFAULT_STOP_ALPHA),
+                    item.get("alpha_num_step", standards.DEFAULT_STEP_ALPHA),
+                )
+                foil.name = item["name"]
+            elif foil_type == standards.NACA_5_AIRFOIL:
+                naca_num = item.get("naca_num") or item["name"].split()[-1]
+                foil = NACA_5_Standard_Airfoil(
+                    naca_num,
+                    item["reynolds_num_start"],
+                    item["reynolds_num_stop"],
+                    item["reynolds_num_step"],
+                    item["color"],
+                    item.get("alpha_num_start", standards.DEFAULT_START_ALPHA),
+                    item.get("alpha_num_stop", standards.DEFAULT_STOP_ALPHA),
+                    item.get("alpha_num_step", standards.DEFAULT_STEP_ALPHA),
+                )
+                foil.name = item["name"]
             else:
+                foil = AirFoil(
+                    item["name"],
+                    item["reynolds_num_start"],
+                    item["reynolds_num_stop"],
+                    item["reynolds_num_step"],
+                    item["color"],
+                    item.get("alpha_num_start", standards.DEFAULT_START_ALPHA),
+                    item.get("alpha_num_stop", standards.DEFAULT_STOP_ALPHA),
+                    item.get("alpha_num_step", standards.DEFAULT_STEP_ALPHA),
+                )
+                foil.set_coordinates(
+                    np.array(item["xu"], dtype=np.float64),
+                    np.array(item["yu"], dtype=np.float64),
+                    np.array(item["xl"], dtype=np.float64),
+                    np.array(item["yl"], dtype=np.float64),
+                )
 
-                msg = QMessageBox.question(self, "Foils Loaded", f"The airfoils were loaded successfully. \nAirfoils with non critical missing data were filled with default values wherever needed. \nDo you want to continue?", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            is_hidden = bool(item.get("hidden", item.get("visibility", False)))
+            parsed_items.append((foil, is_hidden))
 
-                if msg == QMessageBox.StandardButton.No:
+        if not parsed_items:
+            return
 
-                    return
-            
-            window = AnalysisWindow((foils, visibility_data))
+        self.meta_completed_count = 0
+        self.meta_progress_dialog = MetaProgressDialog(len(parsed_items))
+        self.meta_progress_dialog.show()
 
-            self.windows.append(window)
+        for foil, is_hidden in parsed_items:
+            self.airfoil_import_queue.append((foil, is_hidden))
 
-            window.showMaximized()
+        self.airfoil_addition_queue_flush()
+
+    def load_project(self) -> None:
+        dialog = LoadProject()
+        if not dialog.exec():
+            return
+
+        try:
+            with open(dialog.file_path, "r") as file:
+                raw_data = json.load(file)
+
+            if isinstance(raw_data, list):
+                airfoils_raw = raw_data
+            elif isinstance(raw_data, dict) and isinstance(raw_data.get("airfoils"), list):
+                airfoils_raw = raw_data["airfoils"]
+            elif isinstance(raw_data, dict) and all(isinstance(v, dict) and "type" in v for v in raw_data.values()):
+                airfoils_raw = [{"name": name, **attrs} for name, attrs in raw_data.items()]
+            else:
+                raise ValueError("Invalid project format")
+        except Exception as exc:
+            QMessageBox.critical(self, "Load Failed", f"Could not read project file:\n{exc}")
+            return
+
+        msg = QMessageBox(self)
+        msg.setWindowTitle("Load Project")
+        msg.setText("Would you like to load this project in the current window or a new window?")
+        current_btn = msg.addButton("Current Window", QMessageBox.ButtonRole.AcceptRole)
+        new_btn = msg.addButton("New Window", QMessageBox.ButtonRole.ActionRole)
+        cancel_btn = msg.addButton(QMessageBox.StandardButton.Cancel)
+        msg.exec()
+
+        clicked = msg.clickedButton()
+        if clicked == cancel_btn or clicked is None:
+            return
+
+        if clicked == new_btn:
+            new_window = AnalysisWindow()
+            new_window.showMaximized()
+            new_window._load_project_data(airfoils_raw)
+        elif clicked == current_btn:
+            if self.analysis_thread is not None and self.analysis_thread.isRunning():
+                QMessageBox.warning(self, "Analysis In Progress", "Please wait for the current analysis to finish before replacing this window.")
+                return
+            self.clear_workspace()
+            self._load_project_data(airfoils_raw)
+
+
+    def add_task_done(self, result) -> None:
+        self._apply_analysis_result(result)
+        if self.meta_progress_dialog is not None:
+            self.meta_completed_count += 1
+            self.meta_progress_dialog.complete_airfoil(self.meta_completed_count)
 
     def _apply_analysis_result(
         self,
@@ -934,6 +901,7 @@ class AnalysisWindow(QMainWindow):
             self.cm_a_plot.add_plot(PlotBlock(alpha, cm), data.color, data.name, "Alpha (°)", "Cm", "Cm vs. Alpha")
             self.cd_cl_plot.add_plot(PlotBlock(cd, cl), data.color, data.name, "Cd", "Cl", "Cl vs. Cd")
             self.foil_plot.add_plot(PlotBlock([x], [y]), data.color, title="Foil shape", equal_aspect=True, name=data.name)
+            self.sync_card_plot_visibility()
         else:
             self.cl_a_plot.update_plot(update_index, PlotBlock(alpha, cl), data.color, data.name)
             self.cd_a_plot.update_plot(update_index, PlotBlock(alpha, cd), data.color, data.name)
@@ -941,13 +909,14 @@ class AnalysisWindow(QMainWindow):
             self.cd_cl_plot.update_plot(update_index, PlotBlock(cd, cl), data.color, data.name)
             self.foil_plot.update_plot(update_index, PlotBlock([x], [y]), data.color, equal_aspect=True, name=data.name)
 
-        self.progress_dialog.accept()
+        if self.meta_progress_dialog is None and hasattr(self, "progress_dialog") and self.progress_dialog is not None:
+            self.progress_dialog.accept()
 
     def task_error(self, error_msg: str) -> None:
         QApplication.restoreOverrideCursor()
         self.adding_airfoil = False
 
-        if hasattr(self, "progress_dialog") and self.progress_dialog is not None:
+        if self.meta_progress_dialog is None and hasattr(self, "progress_dialog") and self.progress_dialog is not None:
             self.progress_dialog.reject()
 
         if self.airfoil_update_queue:
@@ -955,14 +924,17 @@ class AnalysisWindow(QMainWindow):
         elif self.left_panel.cards:
             self.left_panel.remove_card(self.left_panel.cards[-1])
 
+        if self.meta_progress_dialog is not None:
+            self.meta_completed_count += 1
+            self.meta_progress_dialog.complete_airfoil(self.meta_completed_count)
+            if not self.airfoil_import_queue:
+                self._finish_meta_progress()
+
         QMessageBox.critical(
             self,
             "Analysis Failed",
             f"An error occurred while running XFOIL:\n{error_msg}",
         )
-
-    def add_task_done(self, result) -> None:
-        self._apply_analysis_result(result)
 
     def update_task_done(self, result) -> None:
         i = self.airfoil_update_queue.popleft()

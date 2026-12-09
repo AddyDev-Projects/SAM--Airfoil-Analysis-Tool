@@ -599,10 +599,11 @@ class PlotWidget(QWidget):
         """
 
         self.ax.clear()
-
         self.ax.set_facecolor("#20252B")
-
         self.ax.tick_params(colors="white")
+        self.plot_data = PlotData()
+        self.has_data = False
+        self.canvas.draw_idle()
 
 
     def add_plot(self, plot_block: PlotBlock, color: str, name: str="", xtitle:str ="", ytitle: str="", title: str="", equal_aspect: bool =False) -> None:
@@ -975,43 +976,51 @@ class PlotWidget(QWidget):
         
 
 
+PROGRESS_DIALOG_STYLE = """
+    QDialog {
+        background-color: #20252B;
+    }
+    QLabel {
+        color: white;
+        font-size: 13px;
+    }
+    QProgressBar {
+        background-color: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 6px;
+        text-align: center;
+        color: white;
+        height: 18px;
+    }
+    QProgressBar::chunk {
+        background-color: #4CAF50;
+        border-radius: 5px;
+    }
+"""
+
+
 class ProgressDialog(QDialog):
 
-    """
-    
-    The progress dialog displayed when the analysis tool is doing a heavy task on another thread.
-    
-    """
-    
     def __init__(self, total: int):
-        
-        """
-        
-        Initializes the ProgressDialog with a given total.
-
-        Args:
-            total (int): The total used to display progress against.
-
-        """
-
         super().__init__()
 
         self.total: int = total
         self.current: int = 0
 
         self.setWindowTitle("Processing...")
-        self.setFixedSize(300, 120)
+        self.setFixedSize(360, 120)
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
-
         self.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
+        self.setStyleSheet(PROGRESS_DIALOG_STYLE)
 
         layout = QVBoxLayout(self)
 
         self.label = QLabel(f"0/{self.total} completed")
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.label.setStyleSheet("font-size: 13px; font-weight: bold; color: white;")
 
         self.bar = QProgressBar()
-        self.bar.setRange(0, self.total)
+        self.bar.setRange(0, max(1, self.total))
         self.bar.setValue(0)
 
         layout.addWidget(self.label)
@@ -1024,70 +1033,56 @@ class ProgressDialog(QDialog):
 
 class MetaProgressDialog(QDialog):
 
-    """
-    
-    This is used for imports, when tasks have multiple subtasks and the progress must be displayed. This hasn't been implemented
-    yet.
-
-    """
-    
-    def __init__(self, total: int, airfoil_total: int, curr_name: str):
-
+    def __init__(self, total_airfoils: int):
         super().__init__()
 
-        self.total: int = total
-        self.current: int = 0
+        self.total_airfoils: int = total_airfoils
+        self.sub_total: int = 1
 
-        self.airfoil_progress_total: int = airfoil_total
-
-        self.setWindowTitle("Processing...")
-        self.setFixedSize(300, 120)
+        self.setWindowTitle("Loading Project...")
+        self.setFixedSize(360, 185)
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
-
         self.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
+        self.setStyleSheet(PROGRESS_DIALOG_STYLE)
 
         layout = QVBoxLayout(self)
 
-        self.name_label = QLabel(f"Loading {curr_name}")
+        self.name_label = QLabel("Preparing airfoils...")
+        self.name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.name_label.setStyleSheet("font-size: 13px; font-weight: bold; color: white;")
 
-        self.airfoil_progress_label = QLabel(f"0/{self.airfoil_progress_total} airfoils loaded")
+        self.overall_label = QLabel(f"Airfoils: 0/{self.total_airfoils}")
+        self.overall_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.label = QLabel(f"0/{self.total} completed")
-        self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.overall_bar = QProgressBar()
+        self.overall_bar.setRange(0, max(1, self.total_airfoils))
+        self.overall_bar.setValue(0)
 
-        self.bar = QProgressBar()
-        self.bar.setRange(0, self.total)
-        self.bar.setValue(0)
+        self.sub_label = QLabel("Reynolds steps: 0/0")
+        self.sub_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.sub_bar = QProgressBar()
+        self.sub_bar.setRange(0, 1)
+        self.sub_bar.setValue(0)
 
         layout.addWidget(self.name_label)
+        layout.addWidget(self.overall_label)
+        layout.addWidget(self.overall_bar)
+        layout.addWidget(self.sub_label)
+        layout.addWidget(self.sub_bar)
 
-        layout.addWidget(self.airfoil_progress_label)
+    def start_airfoil(self, current_index: int, total_steps: int, name: str) -> None:
+        self.sub_total = max(1, total_steps)
+        self.name_label.setText(f"Loading {name}...")
+        self.overall_label.setText(f"Airfoils: {current_index - 1}/{self.total_airfoils}")
+        self.sub_bar.setRange(0, self.sub_total)
+        self.sub_bar.setValue(0)
+        self.sub_label.setText(f"Reynolds steps: 0/{self.sub_total}")
 
-        layout.addWidget(self.label)
-        layout.addWidget(self.bar)
+    def update_sub_progress(self, value: int) -> None:
+        self.sub_bar.setValue(value)
+        self.sub_label.setText(f"Reynolds steps: {value}/{self.sub_total}")
 
-        raise NotImplementedError("MetaProgressDialog hasn't been implemented yet")
-
-    def update_progress(self, value: int) -> None:
-        self.bar.setValue(value)
-        self.label.setText(f"{value}/{self.total} completed")
-                
-        raise NotImplementedError("MetaProgressDialog hasn't been implemented yet")
-
-        
-
-    def airfoil_done(self, airfoil_value: int, total: int, name: str) -> None:
-
-        self.bar.setRange(0, self.total)
-
-        self.bar.setValue(0)
-
-        self.total = total
-
-        self.name_label.setText(f"Loading {name}")
-
-        self.label.setText(f"0/{self.total} completed")
-
-        self.airfoil_progress_label.setText(f"{airfoil_value}/{self.airfoil_progress_total} airfoils loaded")
-
-        raise NotImplementedError("MetaProgressDialog hasn't been implemented yet")
+    def complete_airfoil(self, completed_count: int) -> None:
+        self.overall_bar.setValue(completed_count)
+        self.overall_label.setText(f"Airfoils: {completed_count}/{self.total_airfoils}")

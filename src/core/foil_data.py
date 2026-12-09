@@ -30,6 +30,7 @@ class FoilUtils:
         if len(naca_num) != 5 or not naca_num.isdigit():
             raise ValueError("Invalid NACA 5-digit number")
 
+        cl_digit = int(naca_num[0])
         p_digit = int(naca_num[1])
         reflex_digit = int(naca_num[2])
         t = int(naca_num[3:]) / 100
@@ -61,6 +62,7 @@ class FoilUtils:
             m, k1 = NACA5_NORMAL[p_digit]
             k2k1 = 0.0
 
+        k1 *= cl_digit / 2.0
         return is_reflex, m, k1, k2k1, t
 
     @staticmethod
@@ -227,19 +229,32 @@ QUIT
             return None
 
     @staticmethod
-    def check_naca_5(naca_num: str) -> bool:
-        try:
-            if int(naca_num[0]) != 2:
-                raise ValueError("Invalid first digit")
-            if not (1 <= int(naca_num[1]) <= 5):
-                raise ValueError("Invalid second digit")
-            if int(naca_num[2]) not in (0, 1):
-                raise ValueError("Invalid third digit")
-            if not (1 <= int(naca_num[3:]) <= 40):
-                raise ValueError("Invalid last two digits")
-            return True
-        except Exception:
+    def check_naca_4(naca_num: str) -> bool:
+        if len(naca_num) != 4 or not naca_num.isdigit():
             return False
+
+        m = int(naca_num[0])
+        p = int(naca_num[1])
+        t = int(naca_num[2:])
+
+        if not (1 <= t <= 40):
+            return False
+        # Symmetric foil (00xx) must have m == 0 and p == 0; cambered foils require p in 1..9
+        if m == 0:
+            return p == 0
+        return 1 <= p <= 9
+
+    @staticmethod
+    def check_naca_5(naca_num: str) -> bool:
+        if len(naca_num) != 5 or not naca_num.isdigit():
+            return False
+
+        return (
+            1 <= int(naca_num[0]) <= 6
+            and 1 <= int(naca_num[1]) <= 5
+            and int(naca_num[2]) in (0, 1)
+            and 1 <= int(naca_num[3:]) <= 40
+        )
 
 
 class AirFoil:
