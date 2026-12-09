@@ -1,38 +1,42 @@
-````markdown
-# Aerofoil Analysis Tool
+# SAM — Airfoil Analysis Tool
 
-An interactive desktop application for generating and analyzing NACA airfoils. The application allows users to vary NACA parameters and visualize aerodynamic characteristics through an intuitive graphical interface.
+An interactive desktop application for generating, importing, and analyzing airfoils. Users can configure standard NACA 4-digit and 5-digit profiles or load custom `.dat` coordinate files, run multi-Reynolds number aerodynamic sweeps, and compare performance curves through a PyQt6 graphical interface.
 
-The application uses **XFOIL** as the aerodynamic analysis backend.
+The application uses **XFOIL** as its aerodynamic analysis backend.
 
-> **Note:** Documentation is still a work in progress. While the core files have been documented, I am currently expanding the documentation to cover the entire project.
+> **Note:** Documentation is actively being expanded. Core modules and tests are in place, and comprehensive docstrings across all UI modules are being finalized.
 
 ## Features
 
-- Generate NACA airfoils
-- Interactive GUI built with PyQt6
-- Airfoil visualization
-- Aerodynamic analysis for different Reynolds numbers
-- Performance plots, including:
-  - Lift Coefficient (Cl)
-  - Drag Coefficient (Cd)
-  - Lift-to-Drag Ratio (Cl/Cd)
-  - Additional aerodynamic plots as the project evolves
+- **Airfoil Generation & Import:**
+  - Standard **NACA 4-digit** airfoils
+  - Standard **NACA 5-digit** airfoils
+  - Custom `.dat` coordinate file import
+- **Asynchronous XFOIL Analysis:** Multi-Reynolds number sweeps run in background worker threads with single-airfoil and batch project progress dialogs.
+- **Interactive Performance & Geometry Plots:**
+  - Lift Coefficient vs. Angle of Attack (`Cl vs. Alpha`)
+  - Drag Coefficient vs. Angle of Attack (`Cd vs. Alpha`)
+  - Pitching Moment Coefficient vs. Angle of Attack (`Cm vs. Alpha`)
+  - Drag Polar (`Cd vs. Cl`)
+  - Airfoil Shape (`y/c` vs. `x/c`)
+- **Plot & Airfoil Controls:** Toggle curve visibility, customize colors, modify angle-of-attack bounds, reset zoom across all plots, or inspect any chart in a full-size interactive dialog.
+- **Multi-Window & Project Persistence:** Save and load `.json` project files into either the current workspace or a new window, and open fresh workspaces via `File > New Project`.
 
 ## Technologies Used
 
-- Python
-- PyQt6
-- NumPy
-- Matplotlib
-- XFOIL
+- **Python** (3.10+)
+- **PyQt6** — Desktop GUI framework
+- **NumPy** — Airfoil coordinate geometry and numerical processing
+- **Matplotlib** — Embedded interactive aerodynamic plotting
+- **XFOIL** — Viscous/inviscid airfoil analysis solver
+- **pytest & Ruff** — Unit testing, linting, and code formatting
 
-## Installation
+## Installation & Usage
 
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/AddyDev-Projects/SAM--Airfoil-Analysis-Tool.git
+git clone [https://github.com/AddyDev-Projects/SAM--Airfoil-Analysis-Tool.git](https://github.com/AddyDev-Projects/SAM--Airfoil-Analysis-Tool.git)
 cd SAM--Airfoil-Analysis-Tool
 ```
 
@@ -45,29 +49,47 @@ pip install -r requirements.txt
 3. Run the application:
 
 ```bash
-python src/app_ui.py
+python main.py
 ```
+
 
 ## Project Structure
 
-```
+```text
 .
+├── bin/
+│   ├── pxplot.exe
+│   ├── pyplot.exe
+│   └── xfoil.exe
 ├── resources/
+│   └── app_icon.png
 ├── src/
-├── test/
-├── pyplot.exe
-├── pxplot.exe
-├── xfoil.exe
+│   ├── core/
+│   │   ├── collect_data.py
+│   │   └── foil_data.py
+│   ├── ui/
+│   │   ├── add_ui.py
+│   │   ├── app_ui.py
+│   │   ├── save_ui.py
+│   │   ├── support_models.py
+│   │   ├── support_widgets.py
+│   │   └── update_ui.py
+│   └── standards.py
+├── tests/
+│   ├── test_collect_data.py
+│   └── test_foil_data.py
+├── main.py
 ├── requirements.txt
+├── requirements-dev.txt
 ├── README.md
 └── .gitignore
 ```
 
 ## Future Improvements
 
-- Support for additional NACA series
-- Improved visualization tools
-- Better button interaction and UI responsiveness
+- Support for additional airfoil families (e.g., NACA 6-series)
+- CSV/polar data export and enhanced plot comparison tools
+- Complete docstring coverage across all UI modules
 - Standalone executable release
 
 ## Project Repository
@@ -81,4 +103,3 @@ I would like to sincerely thank **[Maxon David Nazareth](https://www.linkedin.co
 ## License
 
 This project is licensed under the MIT License.
-````
