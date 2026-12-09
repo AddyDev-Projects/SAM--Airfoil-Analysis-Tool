@@ -228,7 +228,9 @@ class FoilUtils:
         x: NDArray[np.float64] = coords[:, 0]
         y: NDArray[np.float64] = coords[:, 1]
 
-        le_index = np.argmin(x)
+        min_x = np.min(x)
+        le_candidates = np.where(np.isclose(x, min_x, atol=1e-9))[0]
+        le_index = int(le_candidates[np.argmin(np.abs(y[le_candidates]))])
 
         xu: NDArray[np.float64] = x[: le_index + 1][::-1]
         yu: NDArray[np.float64] = y[: le_index + 1][::-1]
