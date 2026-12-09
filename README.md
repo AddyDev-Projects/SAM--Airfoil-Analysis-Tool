@@ -4,7 +4,7 @@ An interactive desktop application for generating, importing, and analyzing airf
 
 The application uses **XFOIL** as its aerodynamic analysis backend.
 
-> **Note:** Documentation is actively being expanded. Core modules and tests are in place, and comprehensive docstrings across all UI modules are being finalized.
+> **Note:** Documentation is actively being expanded. Core modules, unit tests, and CI checks are in place, and comprehensive docstrings across all UI modules are being finalized.
 
 ## Features
 
@@ -22,6 +22,16 @@ The application uses **XFOIL** as its aerodynamic analysis backend.
 - **Plot & Airfoil Controls:** Toggle curve visibility, customize colors, modify angle-of-attack bounds, reset zoom across all plots, or inspect any chart in a full-size interactive dialog.
 - **Multi-Window & Project Persistence:** Save and load `.json` project files into either the current workspace or a new window, and open fresh workspaces via `File > New Project`.
 
+## Download & Run (Windows)
+
+No Python installation is required to run the standalone build:
+
+1. Go to the **[Releases](https://github.com/AddyDev-Projects/SAM--Airfoil-Analysis-Tool/releases)** page and download the latest **`SAM-Airfoil-Analysis-vX.X.X-win64.zip`**.
+2. Extract the `.zip` archive to a folder of your choice.
+3. Open the extracted folder and run **`SAM - Airfoil Analysis.exe`**.
+
+> **Windows SmartScreen Note:** Because the executable is not signed with a commercial certificate, Windows Defender SmartScreen will typically display a *"Windows protected your PC"* prompt on first launch. Click **More info** → **Run anyway** to start the application.
+
 ## Technologies Used
 
 - **Python** (3.10+)
@@ -29,9 +39,12 @@ The application uses **XFOIL** as its aerodynamic analysis backend.
 - **NumPy** — Airfoil coordinate geometry and numerical processing
 - **Matplotlib** — Embedded interactive aerodynamic plotting
 - **XFOIL** — Viscous/inviscid airfoil analysis solver
-- **pytest & Ruff** — Unit testing, linting, and code formatting
+- **pytest & Ruff** — Unit testing, linting, and code formatting (automated via GitHub Actions CI)
+- **PyInstaller / auto-py-to-exe** — Standalone Windows executable packaging
 
-## Installation & Usage
+## Running & Building from Source
+
+### Run with Python
 
 1. Clone the repository:
 
@@ -40,13 +53,13 @@ git clone [https://github.com/AddyDev-Projects/SAM--Airfoil-Analysis-Tool.git](h
 cd SAM--Airfoil-Analysis-Tool
 ```
 
-2. Install the required dependencies:
+2. Install the runtime dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-3. Run the application:
+3. Launch the application:
 
 ```bash
 python main.py
@@ -57,11 +70,15 @@ python main.py
 
 ```text
 .
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── bin/
 │   ├── pxplot.exe
 │   ├── pyplot.exe
 │   └── xfoil.exe
 ├── resources/
+│   ├── app_icon.ico
 │   └── app_icon.png
 ├── src/
 │   ├── core/
@@ -90,7 +107,6 @@ python main.py
 - Support for additional airfoil families (e.g., NACA 6-series)
 - CSV/polar data export and enhanced plot comparison tools
 - Complete docstring coverage across all UI modules
-- Standalone executable release
 
 ## Project Repository
 

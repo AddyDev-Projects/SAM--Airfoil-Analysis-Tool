@@ -287,6 +287,10 @@ QUIT
                 startupinfo = subprocess.STARTUPINFO()
                 startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
 
+            creationflags = (
+                subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+            )
+
             process = subprocess.Popen(
                 [str(standards.XFOIL_EXE)],
                 stdin=subprocess.PIPE,
@@ -294,6 +298,7 @@ QUIT
                 stderr=subprocess.PIPE,
                 text=True,
                 startupinfo=startupinfo,
+                creationflags=creationflags,
                 cwd=run_dir,
             )
             output, _ = process.communicate(input=commands, timeout=10)

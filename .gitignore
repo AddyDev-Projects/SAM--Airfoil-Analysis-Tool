@@ -29,7 +29,10 @@ htmlcov/
 # Build / Packaging
 build/
 dist/
+output/
+*.spec
 *.egg-info/
+*.zip
 
 # VS Code
 .vscode/
