@@ -27,22 +27,15 @@ from PyQt6.QtGui import QPainter
 
 
 # --- Imports for GUI (custom dialogs) ---
-from foil_data import NACA_4_Standard_AirFoil, AirFoil, NACA_5_Standard_Airfoil
-
-from update_ui import UpdateNACA4StandardFoil, UpdateCustomFoil, UpdateNACA5StandardFoil
-
-
-# --- Imports for models ---
-from support_models import PlotData, PlotBlock
-
+from src.core.foil_data import AirFoil, NACA_4_Standard_AirFoil, NACA_5_Standard_Airfoil
+from src.ui.update_ui import UpdateCustomFoil, UpdateNACA4StandardFoil, UpdateNACA5StandardFoil
+from src.ui.support_models import PlotBlock, PlotData
 
 # --- Imports for type annotations ---
 from typing import cast, TYPE_CHECKING
 
-if TYPE_CHECKING: # To prevent circular imports
-
-    from app_ui import AnalysisWindow
-
+if TYPE_CHECKING:
+    from src.ui.app_ui import AnalysisWindow
 
 # --- Import for copy ---
 import copy

@@ -1,4 +1,4 @@
-from foil_data import FoilUtils
+from core.foil_data import FoilUtils
 
 import matplotlib.pyplot as plt
 
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from collect_data import DataUtils
+from core.collect_data import DataUtils
 
 """
 

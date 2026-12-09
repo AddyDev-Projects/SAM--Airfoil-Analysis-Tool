@@ -8,8 +8,8 @@ from typing import Any, Callable
 import numpy as np
 from numpy.typing import NDArray
 
-from collect_data import DataUtils
-import standards
+from src.core.collect_data import DataUtils
+from src import standards
 
 
 class FoilUtils:

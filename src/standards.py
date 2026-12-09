@@ -9,9 +9,7 @@ RESOURCES_DIR = PROJECT_ROOT / "resources"
 APP_ICON = RESOURCES_DIR / "app_icon.png"
 
 if sys.platform == "win32":
-    XFOIL_EXE = (PROJECT_ROOT / "xfoil.exe") if (PROJECT_ROOT / "xfoil.exe").exists() else (BIN_DIR / "xfoil.exe")
-else:
-    XFOIL_EXE = Path(shutil.which("xfoil") or (BIN_DIR / "xfoil"))
+    XFOIL_EXE = BIN_DIR / "xfoil.exe"
 
 MAX_RE_STEPS = 12
 DEFAULT_START_ALPHA = -10.0

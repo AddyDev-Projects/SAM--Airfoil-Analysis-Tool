@@ -1,14 +1,10 @@
 from pathlib import Path
 
-from PyQt6.QtWidgets import (
-    QFileDialog, QFrame, QHBoxLayout, QMessageBox, QVBoxLayout, QPushButton, QDialog, QLineEdit, QColorDialog
-)
-
-from foil_data import FoilUtils, NACA_4_Standard_AirFoil, AirFoil, NACA_5_Standard_Airfoil
-
-import standards
-
 import re
+
+from PyQt6.QtWidgets import (
+    QDialog, QFileDialog, QHBoxLayout, QLineEdit, QMessageBox, QPushButton, QVBoxLayout
+)
 
 INVALID_CHARS = r'[<>:"/\\|?*\n\r\t]'
 

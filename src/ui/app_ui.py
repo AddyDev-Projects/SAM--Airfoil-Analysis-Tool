@@ -16,31 +16,19 @@ from PyQt6.QtGui import QAction
 
 from numpy.typing import NDArray
 
-import standards
-
 import json
 
 from collections import deque
 
 from typing import Callable, Any, cast
 
-from add_ui import AddNACA4StandardFoil, AddCustomFoil, AddNACA5StandardFoil
-
-from collect_data import DataUtils
-
-from pathlib import Path
-
-from save_ui import SaveProject, LoadProject
-
-
-
-from support_widgets import AirfoilCard, PlotWidget, ProgressDialog
-
-from foil_data import FoilUtils, AirFoil, NACA_4_Standard_AirFoil, NACA_5_Standard_Airfoil
-from update_ui import UpdateAlphaBounds
-
-from support_models import Worker, PlotBlock
-
+from src import standards
+from src.core.foil_data import AirFoil, FoilUtils, NACA_4_Standard_AirFoil, NACA_5_Standard_Airfoil
+from src.ui.add_ui import AddCustomFoil, AddNACA4StandardFoil, AddNACA5StandardFoil
+from src.ui.save_ui import LoadProject, SaveProject
+from src.ui.support_models import PlotBlock, Worker
+from src.ui.support_widgets import AirfoilCard, PlotWidget, ProgressDialog
+from src.ui.update_ui import UpdateAlphaBounds
 
 """
 

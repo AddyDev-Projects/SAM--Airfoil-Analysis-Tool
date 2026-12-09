@@ -9,22 +9,16 @@ from PyQt6.QtCore import pyqtSignal, Qt
 
 
 # --- Import for standards used across all files ---
-import standards
+from src import standards
 
-
-# --- Imports for foil data ---
-from foil_data import NACA_4_Standard_AirFoil, AirFoil, NACA_5_Standard_Airfoil
-
-from foil_data import FoilUtils
-
-
-# --- Imports for type annnotations
 from typing import TYPE_CHECKING, cast
 
-if TYPE_CHECKING: # To prevent circular imports
+if TYPE_CHECKING:
+    from src.ui.support_widgets import AirfoilCard
 
-    from support_widgets import AirfoilCard
+from src.core.foil_data import AirFoil, FoilUtils, NACA_4_Standard_AirFoil, NACA_5_Standard_Airfoil
 
+# --- Imports for type annnotations
 
 
 class ISliderBar(QWidget):
