@@ -1,23 +1,14 @@
-from PyQt6.QtCore import QObject, pyqtSignal
-import numpy as np
-
-
-from typing import Callable, Any
-
-from numpy.typing import NDArray
-
-from matplotlib.lines import Line2D
-
 import math
+from collections.abc import Callable
+from typing import Any
 
-
-
-
+import numpy as np
+from matplotlib.lines import Line2D
+from numpy.typing import NDArray
+from PyQt6.QtCore import QObject, pyqtSignal
 
 
 class Worker(QObject):
-
-
     finished = pyqtSignal(object)
 
     error = pyqtSignal(str)
@@ -33,22 +24,20 @@ class Worker(QObject):
     def run(self):
 
         try:
-
-            result = self.func(*self.args, callback_func = self.progress.emit, **self.kwargs)
-
-           
+            result = self.func(
+                *self.args, callback_func=self.progress.emit, **self.kwargs
+            )
 
             self.finished.emit(result)
 
-
-
-        except Exception as e:
-
+        except Exception as e:  # noqa: BLE001
             self.error.emit(str(e))
 
-class PlotBlock:
 
-    def __init__(self, xplots: list[NDArray[np.float64]], yplots: list[NDArray[np.float64]]):
+class PlotBlock:
+    def __init__(
+        self, xplots: list[NDArray[np.float64]], yplots: list[NDArray[np.float64]]
+    ):
 
         self.xplots: list[NDArray[np.float64]] = xplots
 
@@ -60,7 +49,6 @@ class PlotBlock:
 
 
 class PlotData:
-
     def __init__(self):
 
         self.plot_blocks: list[PlotBlock] = []
@@ -78,9 +66,7 @@ class PlotData:
         self.equal_aspect: bool = False
 
 
-
 class Freestream:
-
     def __init__(self, velocity: float, alpha_deg: float):
 
         self.velocity = velocity
@@ -92,11 +78,7 @@ class Freestream:
         self.v = velocity * math.sin(self.alpha_rad)
 
 
-
-
-
 class Panel:
-
     def __init__(self, p1: tuple[float, float], p2: tuple[float, float]):
 
         self.x1, self.y1 = p1
@@ -117,20 +99,14 @@ class Panel:
 
         self.ty /= self.length
 
-        self.nx = (- self.ty)
+        self.nx = -self.ty
 
         self.ny = self.tx
 
         self.angle = math.atan2(self.ty, self.tx)
 
-        self.ds = ds = np.sqrt((self.x2 - self.x1)**2 + (self.y2 - self.y1)**2)
-
+        self.ds = np.sqrt((self.x2 - self.x1) ** 2 + (self.y2 - self.y1) ** 2)
 
     def normal_velocity(self, freestream: Freestream) -> float:
 
-        return (self.nx * freestream.u + self.ny * freestream.v)
-
-
-
-
-        
+        return self.nx * freestream.u + self.ny * freestream.v

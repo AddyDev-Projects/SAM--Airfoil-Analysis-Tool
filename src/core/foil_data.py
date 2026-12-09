@@ -1,19 +1,19 @@
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
-from typing import Any, Callable
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
-from src.core.collect_data import DataUtils
 from src import standards
+from src.core.collect_data import DataUtils
 
 
 class FoilUtils:
-
     @staticmethod
     def generate_naca_4_foil_data(naca_num: str) -> tuple[float, float, float]:
         if len(naca_num) != 4 or not naca_num.isdigit():
@@ -26,7 +26,9 @@ class FoilUtils:
         return m, p, t
 
     @staticmethod
-    def generate_naca_5_foil_data(naca_num: str) -> tuple[bool, float, float, float, float]:
+    def generate_naca_5_foil_data(
+        naca_num: str,
+    ) -> tuple[bool, float, float, float, float]:
         if len(naca_num) != 5 or not naca_num.isdigit():
             raise ValueError("Invalid NACA 5-digit number")
 
@@ -72,24 +74,38 @@ class FoilUtils:
 
     @staticmethod
     def generate_thickness(x: NDArray[np.float64], t: float) -> NDArray[np.float64]:
-        return 5 * t * (0.2969 * np.sqrt(x) - 0.1260 * x - 0.3516 * x**2 + 0.2843 * x**3 - 0.1015 * x**4)
+        return (
+            5
+            * t
+            * (
+                0.2969 * np.sqrt(x)
+                - 0.1260 * x
+                - 0.3516 * x**2
+                + 0.2843 * x**3
+                - 0.1015 * x**4
+            )
+        )
 
     @staticmethod
-    def camber_line_naca_4(x: NDArray[np.float64], m: float, p: float) -> NDArray[np.float64]:
+    def camber_line_naca_4(
+        x: NDArray[np.float64], m: float, p: float
+    ) -> NDArray[np.float64]:
         zc = np.zeros_like(x)
         if m == 0 or p == 0:
             return zc
 
         for i in range(len(x)):
             if x[i] < p:
-                zc[i] = (m / p**2) * (2 * p * x[i] - x[i]**2)
+                zc[i] = (m / p**2) * (2 * p * x[i] - x[i] ** 2)
             else:
-                zc[i] = (m / (1 - p)**2) * ((1 - 2 * p) + 2 * p * x[i] - x[i]**2)
+                zc[i] = (m / (1 - p) ** 2) * ((1 - 2 * p) + 2 * p * x[i] - x[i] ** 2)
 
         return zc
 
     @staticmethod
-    def camber_slope_naca_4(x: NDArray[np.float64], m: float, p: float) -> NDArray[np.float64]:
+    def camber_slope_naca_4(
+        x: NDArray[np.float64], m: float, p: float
+    ) -> NDArray[np.float64]:
         dzdx = np.zeros_like(x)
         if m == 0 or p == 0:
             return dzdx
@@ -98,48 +114,86 @@ class FoilUtils:
             if x[i] < p:
                 dzdx[i] = (2 * m / p**2) * (p - x[i])
             else:
-                dzdx[i] = (2 * m / (1 - p)**2) * (p - x[i])
+                dzdx[i] = (2 * m / (1 - p) ** 2) * (p - x[i])
 
         return dzdx
 
     @staticmethod
-    def camber_line_naca_5(x: NDArray[np.float64], m: float, k1: float, reflex: bool = False, k2k1: float = 0.0) -> NDArray[np.float64]:
+    def camber_line_naca_5(
+        x: NDArray[np.float64],
+        m: float,
+        k1: float,
+        reflex: bool = False,
+        k2k1: float = 0.0,
+    ) -> NDArray[np.float64]:
         zc = np.zeros_like(x)
 
         for i in range(len(x)):
             if not reflex:
                 if x[i] < m:
-                    zc[i] = (k1 / 6) * (x[i]**3 - 3 * m * x[i]**2 + m**2 * (3 - m) * x[i])
+                    zc[i] = (k1 / 6) * (
+                        x[i] ** 3 - 3 * m * x[i] ** 2 + m**2 * (3 - m) * x[i]
+                    )
                 else:
                     zc[i] = (k1 / 6) * m**3 * (1 - x[i])
             else:
                 if x[i] < m:
-                    zc[i] = (k1 / 6) * ((x[i] - m)**3 - k2k1 * (1 - m)**3 * x[i] - m**3 * x[i] + m**3)
+                    zc[i] = (k1 / 6) * (
+                        (x[i] - m) ** 3
+                        - k2k1 * (1 - m) ** 3 * x[i]
+                        - m**3 * x[i]
+                        + m**3
+                    )
                 else:
-                    zc[i] = (k1 / 6) * (k2k1 * (x[i] - m)**3 - k2k1 * (1 - m)**3 * x[i] - m**3 * x[i] + m**3)
+                    zc[i] = (k1 / 6) * (
+                        k2k1 * (x[i] - m) ** 3
+                        - k2k1 * (1 - m) ** 3 * x[i]
+                        - m**3 * x[i]
+                        + m**3
+                    )
 
         return zc
 
     @staticmethod
-    def camber_slope_naca_5(x: NDArray[np.float64], m: float, k1: float, reflex: bool = False, k2k1: float = 0.0) -> NDArray[np.float64]:
+    def camber_slope_naca_5(
+        x: NDArray[np.float64],
+        m: float,
+        k1: float,
+        reflex: bool = False,
+        k2k1: float = 0.0,
+    ) -> NDArray[np.float64]:
         dzdx = np.zeros_like(x)
 
         for i in range(len(x)):
             if not reflex:
                 if x[i] < m:
-                    dzdx[i] = (k1 / 6) * (3 * x[i]**2 - 6 * m * x[i] + m**2 * (3 - m))
+                    dzdx[i] = (k1 / 6) * (3 * x[i] ** 2 - 6 * m * x[i] + m**2 * (3 - m))
                 else:
                     dzdx[i] = -(k1 / 6) * m**3
             else:
                 if x[i] < m:
-                    dzdx[i] = (k1 / 6) * (3 * (x[i] - m)**2 - k2k1 * (1 - m)**3 - m**3)
+                    dzdx[i] = (k1 / 6) * (
+                        3 * (x[i] - m) ** 2 - k2k1 * (1 - m) ** 3 - m**3
+                    )
                 else:
-                    dzdx[i] = (k1 / 6) * (3 * k2k1 * (x[i] - m)**2 - k2k1 * (1 - m)**3 - m**3)
+                    dzdx[i] = (k1 / 6) * (
+                        3 * k2k1 * (x[i] - m) ** 2 - k2k1 * (1 - m) ** 3 - m**3
+                    )
 
         return dzdx
 
     @staticmethod
-    def airfoil_coordinates(x: NDArray[np.float64], yt: NDArray[np.float64], zc: NDArray[np.float64], dzdx: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    def airfoil_coordinates(
+        x: NDArray[np.float64],
+        yt: NDArray[np.float64],
+        zc: NDArray[np.float64],
+        dzdx: NDArray[np.float64],
+    ) -> tuple[
+        NDArray[np.float64],
+        NDArray[np.float64],
+        NDArray[np.float64],
+        NDArray[np.float64],
+    ]:
         theta = np.arctan(dzdx)
 
         xu = np.clip(x - yt * np.sin(theta), 0, 1)
@@ -150,7 +204,14 @@ class FoilUtils:
         return xu, yu, xl, yl
 
     @staticmethod
-    def load_airfoil_dat(file_path: str) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    def load_airfoil_dat(
+        file_path: str,
+    ) -> tuple[
+        NDArray[np.float64],
+        NDArray[np.float64],
+        NDArray[np.float64],
+        NDArray[np.float64],
+    ]:
         coords_list = []
 
         with open(file_path, "r") as file:
@@ -169,29 +230,41 @@ class FoilUtils:
 
         le_index = np.argmin(x)
 
-        xu: NDArray[np.float64] = x[:le_index + 1][::-1]
-        yu: NDArray[np.float64] = y[:le_index + 1][::-1]
+        xu: NDArray[np.float64] = x[: le_index + 1][::-1]
+        yu: NDArray[np.float64] = y[: le_index + 1][::-1]
         xl: NDArray[np.float64] = x[le_index:]
         yl: NDArray[np.float64] = y[le_index:]
 
         return xu, yu, xl, yl
 
     @staticmethod
-    def save_airfoil(run_dir: Path | str, xu: NDArray[np.float64], yu: NDArray[np.float64], xl: NDArray[np.float64], yl: NDArray[np.float64]) -> Path:
+    def save_airfoil(
+        run_dir: Path | str,
+        xu: NDArray[np.float64],
+        yu: NDArray[np.float64],
+        xl: NDArray[np.float64],
+        yl: NDArray[np.float64],
+    ) -> Path:
         run_dir = Path(run_dir)
         dat_path = run_dir / "foil.dat"
 
         with open(dat_path, "w") as file:
             file.write("foil\n")
-            for i in range(len(xu) - 1, -1, -1):
-                file.write(f"{xu[i]:.6f} {yu[i]:.6f}\n")
-            for i in range(1, len(xl)):
-                file.write(f"{xl[i]:.6f} {yl[i]:.6f}\n")
+            file.writelines(
+                f"{xu[i]:.6f} {yu[i]:.6f}\n" for i in range(len(xu) - 1, -1, -1)
+            )
+            file.writelines(f"{xl[i]:.6f} {yl[i]:.6f}\n" for i in range(1, len(xl)))
 
         return dat_path
 
     @staticmethod
-    def run_xfoil(run_dir: Path | str, Re: int = 100000, start_alpha: float = -5, end_alpha: float = 15, step_alpha: float = 1) -> str | None:
+    def run_xfoil(
+        run_dir: Path | str,
+        Re: int = 100000,
+        start_alpha: float = -5,
+        end_alpha: float = 15,
+        step_alpha: float = 1,
+    ) -> str | None:
         run_dir = Path(run_dir)
 
         commands = f"""
@@ -258,8 +331,18 @@ QUIT
 
 
 class AirFoil:
-
-    def __init__(self, name: str, reynolds_num_start: float, reynolds_num_stop: float, reynolds_num_step: float, color: str, alpha_num_start: float = -10, alpha_num_stop: float = 20, alpha_num_step: float = 1, file_path: str | None = None):
+    def __init__(
+        self,
+        name: str,
+        reynolds_num_start: float,
+        reynolds_num_stop: float,
+        reynolds_num_step: float,
+        color: str,
+        alpha_num_start: float = -10,
+        alpha_num_stop: float = 20,
+        alpha_num_step: float = 1,
+        file_path: str | None = None,
+    ):
         self.name = name
         self.reynolds_num_start = reynolds_num_start
         self.reynolds_num_stop = reynolds_num_stop
@@ -274,7 +357,13 @@ class AirFoil:
         if file_path is not None:
             self.xu, self.yu, self.xl, self.yl = FoilUtils.load_airfoil_dat(file_path)
 
-    def set_coordinates(self, xu: NDArray[np.float64], yu: NDArray[np.float64], xl: NDArray[np.float64], yl: NDArray[np.float64]) -> None:
+    def set_coordinates(
+        self,
+        xu: NDArray[np.float64],
+        yu: NDArray[np.float64],
+        xl: NDArray[np.float64],
+        yl: NDArray[np.float64],
+    ) -> None:
         self.xu = xu
         self.yu = yu
         self.xl = xl
@@ -297,11 +386,17 @@ class AirFoil:
 
     def refresh_coordinates(self) -> None:
         """Hook for parametric airfoils to recompute coordinates from parameters."""
-        pass
 
     def run_xfoil_model(
         self, callback_func: Callable[[int], Any]
-    ) -> tuple[list[NDArray[np.float64]], list[NDArray[np.float64]], list[NDArray[np.float64]], list[NDArray[np.float64]], list[float], "AirFoil"]:
+    ) -> tuple[
+        list[NDArray[np.float64]],
+        list[NDArray[np.float64]],
+        list[NDArray[np.float64]],
+        list[NDArray[np.float64]],
+        list[float],
+        "AirFoil",
+    ]:
         self.refresh_coordinates()
 
         alpha: list[NDArray[np.float64]] = []
@@ -349,9 +444,27 @@ class AirFoil:
 
 
 class NACA_4_Standard_AirFoil(AirFoil):
-
-    def __init__(self, num: str, reynolds_num_start: float, reynolds_num_stop: float, reynolds_num_step: float, color: str, alpha_num_start: float = -10, alpha_num_stop: float = 20, alpha_num_step: float = 1):
-        super().__init__(f"NACA {num}", reynolds_num_start, reynolds_num_stop, reynolds_num_step, color, alpha_num_start, alpha_num_stop, alpha_num_step)
+    def __init__(
+        self,
+        num: str,
+        reynolds_num_start: float,
+        reynolds_num_stop: float,
+        reynolds_num_step: float,
+        color: str,
+        alpha_num_start: float = -10,
+        alpha_num_stop: float = 20,
+        alpha_num_step: float = 1,
+    ):
+        super().__init__(
+            f"NACA {num}",
+            reynolds_num_start,
+            reynolds_num_stop,
+            reynolds_num_step,
+            color,
+            alpha_num_start,
+            alpha_num_stop,
+            alpha_num_step,
+        )
         self.naca_num: str = num
         self.type = standards.NACA_4_AIRFOIL
         self.refresh_coordinates()
@@ -365,13 +478,33 @@ class NACA_4_Standard_AirFoil(AirFoil):
         y = FoilUtils.generate_thickness(x, t)
         zc = FoilUtils.camber_line_naca_4(x, m, p)
         dzdx = FoilUtils.camber_slope_naca_4(x, m, p)
-        self.xu, self.yu, self.xl, self.yl = FoilUtils.airfoil_coordinates(x, y, zc, dzdx)
+        self.xu, self.yu, self.xl, self.yl = FoilUtils.airfoil_coordinates(
+            x, y, zc, dzdx
+        )
 
 
 class NACA_5_Standard_Airfoil(AirFoil):
-
-    def __init__(self, num: str, reynolds_num_start: float, reynolds_num_stop: float, reynolds_num_step: float, color: str, alpha_num_start: float = -10, alpha_num_stop: float = 20, alpha_num_step: float = 1):
-        super().__init__(f"NACA {num}", reynolds_num_start, reynolds_num_stop, reynolds_num_step, color, alpha_num_start, alpha_num_stop, alpha_num_step)
+    def __init__(
+        self,
+        num: str,
+        reynolds_num_start: float,
+        reynolds_num_stop: float,
+        reynolds_num_step: float,
+        color: str,
+        alpha_num_start: float = -10,
+        alpha_num_stop: float = 20,
+        alpha_num_step: float = 1,
+    ):
+        super().__init__(
+            f"NACA {num}",
+            reynolds_num_start,
+            reynolds_num_stop,
+            reynolds_num_step,
+            color,
+            alpha_num_start,
+            alpha_num_stop,
+            alpha_num_step,
+        )
         self.naca_num: str = num
         self.type = standards.NACA_5_AIRFOIL
         self.refresh_coordinates()
@@ -385,4 +518,6 @@ class NACA_5_Standard_Airfoil(AirFoil):
         y = FoilUtils.generate_thickness(x, t)
         zc = FoilUtils.camber_line_naca_5(x, m, k1, is_reflex, k2k1)
         dzdx = FoilUtils.camber_slope_naca_5(x, m, k1, is_reflex, k2k1)
-        self.xu, self.yu, self.xl, self.yl = FoilUtils.airfoil_coordinates(x, y, zc, dzdx)
+        self.xu, self.yu, self.xl, self.yl = FoilUtils.airfoil_coordinates(
+            x, y, zc, dzdx
+        )

@@ -1,12 +1,10 @@
-from core.foil_data import FoilUtils
-
-import matplotlib.pyplot as plt
-
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 
 from core.collect_data import DataUtils
+from core.foil_data import FoilUtils
 
 """
 
@@ -16,7 +14,6 @@ Just to check the plotting function
 """
 
 while True:
-
     naca_num = input("Enter NACA number:")
 
     m, p, t = FoilUtils.generate_naca_4_foil_data(naca_num)
@@ -31,25 +28,26 @@ while True:
 
     xu, yu, xl, yl = FoilUtils.airfoil_coordinates(x, y, zc, dzdx)
 
-    foil_data = FoilUtils.save_airfoil(f"naca{int(m*100)}{int(p*10)}{int(t*100)}.dat", xu, yu, xl, yl)
+    foil_data = FoilUtils.save_airfoil(
+        f"naca{int(m * 100)}{int(p * 10)}{int(t * 100)}.dat", xu, yu, xl, yl
+    )
 
     print("Loading foil data into XFOIL....")
 
-    FoilUtils.run_xfoil(foil_data, start_alpha = -10, end_alpha=20)
+    FoilUtils.run_xfoil(foil_data, start_alpha=-10, end_alpha=20)
 
     file_path = (Path(__file__).parent / "../" / "polar.txt").resolve()
 
     alpha, cl, cd, cm = DataUtils.parse_file(str(file_path))
 
-
     plt.figure()
     plt.plot(alpha, cl)
     plt.xlabel("Angle of Attack (deg)")
     plt.ylabel("Cl")
-    plt.title(f"Cl vs Alpha - NACA {int(m*100)}{int(p*10)}{int(t*100)}")
+    plt.title(f"Cl vs Alpha - NACA {int(m * 100)}{int(p * 10)}{int(t * 100)}")
 
-    plt.axhline(0, color='grey', linewidth=1)
-    plt.axvline(0, color='grey', linewidth=1)
+    plt.axhline(0, color="grey", linewidth=1)
+    plt.axvline(0, color="grey", linewidth=1)
 
     plt.grid()
 
@@ -61,7 +59,7 @@ while True:
 
     plt.plot(x, y)
 
-    plt.axis('equal')
+    plt.axis("equal")
 
     plt.show()
 

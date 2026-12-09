@@ -1,6 +1,5 @@
-from pathlib import Path
-import shutil
 import sys
+from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent

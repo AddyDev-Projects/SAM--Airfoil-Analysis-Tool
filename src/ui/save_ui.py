@@ -1,5 +1,5 @@
-from pathlib import Path
 import re
+from pathlib import Path
 
 from PyQt6.QtWidgets import (
     QDialog,
@@ -16,14 +16,16 @@ from src.ui.add_ui import BUTTON_STYLE, DIALOG_STYLE
 INVALID_CHARS = r'[<>:"/\\|?*\n\r\t]'
 
 RESERVED_NAMES = {
-    "CON", "PRN", "AUX", "NUL",
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
     *(f"COM{i}" for i in range(1, 10)),
     *(f"LPT{i}" for i in range(1, 10)),
 }
 
 
 class SaveProject(QDialog):
-
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Save Project")
@@ -69,11 +71,9 @@ class SaveProject(QDialog):
             return False
         if re.search(INVALID_CHARS, name):
             return False
-        if name.endswith(" ") or name.endswith("."):
+        if name.endswith((" ", ".")):
             return False
-        if Path(name).stem.upper() in RESERVED_NAMES:
-            return False
-        return True
+        return Path(name).stem.upper() not in RESERVED_NAMES
 
     def save_project(self) -> None:
         raw_dir = self.path_input.text().strip()
@@ -83,11 +83,19 @@ class SaveProject(QDialog):
             raw_name = raw_name[:-5]
 
         if not raw_name or not SaveProject.is_valid_filename(raw_name):
-            QMessageBox.critical(self, "Project Name Invalid", "The project name is not valid. Enter a project name with no special characters.")
+            QMessageBox.critical(
+                self,
+                "Project Name Invalid",
+                "The project name is not valid. Enter a project name with no special characters.",
+            )
             return
 
         if not raw_dir or not Path(raw_dir).is_dir():
-            QMessageBox.critical(self, "Invalid Folder Path", "The path given is invalid. Please check if the folder exists.")
+            QMessageBox.critical(
+                self,
+                "Invalid Folder Path",
+                "The path given is invalid. Please check if the folder exists.",
+            )
             return
 
         self.file_path = raw_dir
@@ -96,7 +104,6 @@ class SaveProject(QDialog):
 
 
 class LoadProject(QDialog):
-
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Load Project")
@@ -125,7 +132,9 @@ class LoadProject(QDialog):
         self.layout.addWidget(self.load_btn)
 
     def browse(self) -> None:
-        file_path, _ = QFileDialog.getOpenFileName(self, "Select a file", "", "JSON Files (*.json)")
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "Select a file", "", "JSON Files (*.json)"
+        )
         if file_path:
             self.path_input.setText(file_path)
             self.file_path = file_path
@@ -134,7 +143,11 @@ class LoadProject(QDialog):
     def load_project(self) -> None:
         raw_path = self.path_input.text().strip()
         if not raw_path or not Path(raw_path).is_file():
-            QMessageBox.critical(self, "Invalid File Path", "The path given is invalid. Please check if the file exists.")
+            QMessageBox.critical(
+                self,
+                "Invalid File Path",
+                "The path given is invalid. Please check if the file exists.",
+            )
             return
 
         self.file_path = raw_path

@@ -1,5 +1,5 @@
-from pathlib import Path
 import re
+from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
@@ -8,9 +8,15 @@ _FLOAT_PATTERN = re.compile(r"[+-]?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?")
 
 
 class DataUtils:
-
     @staticmethod
-    def parse_file(file_path: Path | str) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    def parse_file(
+        file_path: Path | str,
+    ) -> tuple[
+        NDArray[np.float64],
+        NDArray[np.float64],
+        NDArray[np.float64],
+        NDArray[np.float64],
+    ]:
         path = Path(file_path)
         if not path.is_file():
             raise FileNotFoundError(f"Polar file not found: {path}")
@@ -39,7 +45,9 @@ class DataUtils:
                         cd_idx = parts.index("cd")
                         cm_idx = parts.index("cm")
                     except ValueError as exc:
-                        raise ValueError("Alpha, Cl, Cd, and Cm are required columns in the file") from exc
+                        raise ValueError(
+                            "Alpha, Cl, Cd, and Cm are required columns in the file"
+                        ) from exc
                     indexes_found = True
                     continue
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
@@ -41,34 +41,53 @@ def parse_and_validate_reynolds_update(
     current_step: float,
 ) -> tuple[float, float, float] | None:
     try:
-        re_start = float(start_text.strip()) if start_text.strip() else float(current_start)
+        re_start = (
+            float(start_text.strip()) if start_text.strip() else float(current_start)
+        )
         re_stop = float(stop_text.strip()) if stop_text.strip() else float(current_stop)
         re_step = float(step_text.strip()) if step_text.strip() else float(current_step)
     except ValueError:
-        QMessageBox.critical(parent, "Invalid Input", "Please enter valid numbers for the Reynolds number parameters.")
+        QMessageBox.critical(
+            parent,
+            "Invalid Input",
+            "Please enter valid numbers for the Reynolds number parameters.",
+        )
         return None
 
     if re_step <= 0:
-        QMessageBox.critical(parent, "Invalid Step", "The Reynolds number step must be a positive number.")
+        QMessageBox.critical(
+            parent,
+            "Invalid Step",
+            "The Reynolds number step must be a positive number.",
+        )
         return None
 
     if re_start > re_stop:
-        QMessageBox.critical(parent, "Invalid Reynolds Range", "The starting Reynolds number must be less than or equal to the stopping Reynolds number.")
+        QMessageBox.critical(
+            parent,
+            "Invalid Reynolds Range",
+            "The starting Reynolds number must be less than or equal to the stopping Reynolds number.",
+        )
         return None
 
     steps = int((re_stop - re_start) / re_step) + 1
     if steps > standards.MAX_RE_STEPS:
-        QMessageBox.critical(parent, "Too Many Points", "The number of points to be generated is too high. Please reduce the Reynolds number range or increase the step.")
+        QMessageBox.critical(
+            parent,
+            "Too Many Points",
+            "The number of points to be generated is too high. Please reduce the Reynolds number range or increase the step.",
+        )
         return None
 
     return re_start, re_stop, re_step
 
 
 class ISliderBar(QWidget):
-
     valueChanged = pyqtSignal(float)
 
-    def __init__(self, minimum: int = 0, maximum: int = 100, step: int = 1, default: int = 0):
+    def __init__(
+        self, minimum: int = 0, maximum: int = 100, step: int = 1, default: int = 0
+    ):
         super().__init__()
         self.minimum = minimum
         self.maximum = maximum
@@ -109,7 +128,6 @@ class ISliderBar(QWidget):
 
 
 class UpdateNACA4StandardFoil(QDialog):
-
     def __init__(self, foil_data: NACA_4_Standard_AirFoil):
         super().__init__()
         self.foil_data = foil_data
@@ -119,10 +137,18 @@ class UpdateNACA4StandardFoil(QDialog):
 
         layout = QVBoxLayout(self)
 
-        self.digit1_slider = ISliderBar(minimum=0, maximum=9, default=int(self.foil_data.naca_num[0]))
-        self.digit2_slider = ISliderBar(minimum=0, maximum=9, default=int(self.foil_data.naca_num[1]))
-        self.digit3_slider = ISliderBar(minimum=0, maximum=9, default=int(self.foil_data.naca_num[2]))
-        self.digit4_slider = ISliderBar(minimum=0, maximum=9, default=int(self.foil_data.naca_num[3]))
+        self.digit1_slider = ISliderBar(
+            minimum=0, maximum=9, default=int(self.foil_data.naca_num[0])
+        )
+        self.digit2_slider = ISliderBar(
+            minimum=0, maximum=9, default=int(self.foil_data.naca_num[1])
+        )
+        self.digit3_slider = ISliderBar(
+            minimum=0, maximum=9, default=int(self.foil_data.naca_num[2])
+        )
+        self.digit4_slider = ISliderBar(
+            minimum=0, maximum=9, default=int(self.foil_data.naca_num[3])
+        )
 
         layout.addWidget(QLabel("First NACA Digit"))
         layout.addWidget(self.digit1_slider)
@@ -134,13 +160,19 @@ class UpdateNACA4StandardFoil(QDialog):
         layout.addWidget(self.digit4_slider)
 
         self.re_start_input = QLineEdit()
-        self.re_start_input.setPlaceholderText(f"Re start (default: {self.foil_data.reynolds_num_start})")
+        self.re_start_input.setPlaceholderText(
+            f"Re start (default: {self.foil_data.reynolds_num_start})"
+        )
 
         self.re_end_input = QLineEdit()
-        self.re_end_input.setPlaceholderText(f"Re end (default: {self.foil_data.reynolds_num_stop})")
+        self.re_end_input.setPlaceholderText(
+            f"Re end (default: {self.foil_data.reynolds_num_stop})"
+        )
 
         self.re_step_input = QLineEdit()
-        self.re_step_input.setPlaceholderText(f"Re step (default: {self.foil_data.reynolds_num_step})")
+        self.re_step_input.setPlaceholderText(
+            f"Re step (default: {self.foil_data.reynolds_num_step})"
+        )
 
         color_layout = QHBoxLayout()
         self.color_preview = QFrame()
@@ -191,7 +223,11 @@ class UpdateNACA4StandardFoil(QDialog):
         )
 
         if not FoilUtils.check_naca_4(naca_num):
-            QMessageBox.critical(self, "Invalid NACA Digits", "Please enter a valid 4-digit NACA number (e.g. 2412 or 0012).")
+            QMessageBox.critical(
+                self,
+                "Invalid NACA Digits",
+                "Please enter a valid 4-digit NACA number (e.g. 2412 or 0012).",
+            )
             return
 
         re_values = parse_and_validate_reynolds_update(
@@ -208,12 +244,15 @@ class UpdateNACA4StandardFoil(QDialog):
 
         self.foil_data.naca_num = naca_num
         self.foil_data.name = f"NACA {naca_num}"
-        self.foil_data.reynolds_num_start, self.foil_data.reynolds_num_stop, self.foil_data.reynolds_num_step = re_values
+        (
+            self.foil_data.reynolds_num_start,
+            self.foil_data.reynolds_num_stop,
+            self.foil_data.reynolds_num_step,
+        ) = re_values
         self.accept()
 
 
 class UpdateCustomFoil(QDialog):
-
     def __init__(self, foil_data: AirFoil):
         super().__init__()
         self.foil_data = foil_data
@@ -224,13 +263,19 @@ class UpdateCustomFoil(QDialog):
         layout = QVBoxLayout(self)
 
         self.re_start_input = QLineEdit()
-        self.re_start_input.setPlaceholderText(f"Re start (default: {self.foil_data.reynolds_num_start})")
+        self.re_start_input.setPlaceholderText(
+            f"Re start (default: {self.foil_data.reynolds_num_start})"
+        )
 
         self.re_end_input = QLineEdit()
-        self.re_end_input.setPlaceholderText(f"Re end (default: {self.foil_data.reynolds_num_stop})")
+        self.re_end_input.setPlaceholderText(
+            f"Re end (default: {self.foil_data.reynolds_num_stop})"
+        )
 
         self.re_step_input = QLineEdit()
-        self.re_step_input.setPlaceholderText(f"Re step (default: {self.foil_data.reynolds_num_step})")
+        self.re_step_input.setPlaceholderText(
+            f"Re step (default: {self.foil_data.reynolds_num_step})"
+        )
 
         color_layout = QHBoxLayout()
         self.color_preview = QFrame()
@@ -285,12 +330,15 @@ class UpdateCustomFoil(QDialog):
         if re_values is None:
             return
 
-        self.foil_data.reynolds_num_start, self.foil_data.reynolds_num_stop, self.foil_data.reynolds_num_step = re_values
+        (
+            self.foil_data.reynolds_num_start,
+            self.foil_data.reynolds_num_stop,
+            self.foil_data.reynolds_num_step,
+        ) = re_values
         self.accept()
 
 
 class UpdateNACA5StandardFoil(QDialog):
-
     def __init__(self, foil_data: NACA_5_Standard_Airfoil):
         super().__init__()
         self.foil_data = foil_data
@@ -300,10 +348,18 @@ class UpdateNACA5StandardFoil(QDialog):
 
         layout = QVBoxLayout(self)
 
-        self.digit2_slider = ISliderBar(minimum=1, maximum=5, default=int(self.foil_data.naca_num[1]))
-        self.digit3_slider = ISliderBar(minimum=0, maximum=1, default=int(self.foil_data.naca_num[2]))
-        self.digit4_slider = ISliderBar(minimum=0, maximum=4, default=int(self.foil_data.naca_num[3]))
-        self.digit5_slider = ISliderBar(minimum=0, maximum=9, default=int(self.foil_data.naca_num[4]))
+        self.digit2_slider = ISliderBar(
+            minimum=1, maximum=5, default=int(self.foil_data.naca_num[1])
+        )
+        self.digit3_slider = ISliderBar(
+            minimum=0, maximum=1, default=int(self.foil_data.naca_num[2])
+        )
+        self.digit4_slider = ISliderBar(
+            minimum=0, maximum=4, default=int(self.foil_data.naca_num[3])
+        )
+        self.digit5_slider = ISliderBar(
+            minimum=0, maximum=9, default=int(self.foil_data.naca_num[4])
+        )
 
         layout.addWidget(QLabel("Second NACA Digit"))
         layout.addWidget(self.digit2_slider)
@@ -315,13 +371,19 @@ class UpdateNACA5StandardFoil(QDialog):
         layout.addWidget(self.digit5_slider)
 
         self.re_start_input = QLineEdit()
-        self.re_start_input.setPlaceholderText(f"Re start (default: {self.foil_data.reynolds_num_start})")
+        self.re_start_input.setPlaceholderText(
+            f"Re start (default: {self.foil_data.reynolds_num_start})"
+        )
 
         self.re_end_input = QLineEdit()
-        self.re_end_input.setPlaceholderText(f"Re end (default: {self.foil_data.reynolds_num_stop})")
+        self.re_end_input.setPlaceholderText(
+            f"Re end (default: {self.foil_data.reynolds_num_stop})"
+        )
 
         self.re_step_input = QLineEdit()
-        self.re_step_input.setPlaceholderText(f"Re step (default: {self.foil_data.reynolds_num_step})")
+        self.re_step_input.setPlaceholderText(
+            f"Re step (default: {self.foil_data.reynolds_num_step})"
+        )
 
         color_layout = QHBoxLayout()
         self.color_preview = QFrame()
@@ -372,7 +434,9 @@ class UpdateNACA5StandardFoil(QDialog):
         )
 
         if not FoilUtils.check_naca_5(naca_num):
-            QMessageBox.critical(self, "Invalid NACA Digits", "Please enter a valid NACA 5-digit number.")
+            QMessageBox.critical(
+                self, "Invalid NACA Digits", "Please enter a valid NACA 5-digit number."
+            )
             return
 
         re_values = parse_and_validate_reynolds_update(
@@ -389,12 +453,15 @@ class UpdateNACA5StandardFoil(QDialog):
 
         self.foil_data.naca_num = naca_num
         self.foil_data.name = f"NACA {naca_num}"
-        self.foil_data.reynolds_num_start, self.foil_data.reynolds_num_stop, self.foil_data.reynolds_num_step = re_values
+        (
+            self.foil_data.reynolds_num_start,
+            self.foil_data.reynolds_num_stop,
+            self.foil_data.reynolds_num_step,
+        ) = re_values
         self.accept()
 
 
 class UpdateAlphaBounds(QDialog):
-
     def __init__(self, airfoil_cards: list[AirfoilCard], card: AirfoilCard | None):
         super().__init__()
         self.airfoil_cards = airfoil_cards
@@ -473,34 +540,66 @@ class UpdateAlphaBounds(QDialog):
         layout.addWidget(self.update_btn)
 
     def _sync_placeholders(self) -> None:
-        self.alpha_start_input.setPlaceholderText(f"Enter the start alpha value (default: {self.bounds[0]})")
-        self.alpha_end_input.setPlaceholderText(f"Enter the end alpha value (default: {self.bounds[1]})")
-        self.alpha_step_input.setPlaceholderText(f"Enter the step value (default: {self.bounds[2]})")
+        self.alpha_start_input.setPlaceholderText(
+            f"Enter the start alpha value (default: {self.bounds[0]})"
+        )
+        self.alpha_end_input.setPlaceholderText(
+            f"Enter the end alpha value (default: {self.bounds[1]})"
+        )
+        self.alpha_step_input.setPlaceholderText(
+            f"Enter the step value (default: {self.bounds[2]})"
+        )
 
     def _on_foil_changed(self, index: int) -> None:
         self.card_index = index
         foil_data = self.airfoil_cards[index].foil_data
-        self.bounds = (foil_data.alpha_num_start, foil_data.alpha_num_stop, foil_data.alpha_num_step)
+        self.bounds = (
+            foil_data.alpha_num_start,
+            foil_data.alpha_num_stop,
+            foil_data.alpha_num_step,
+        )
         self._sync_placeholders()
 
     def update_alpha(self) -> None:
         self.card_index = self.foil_selection_combo.currentIndex()
 
         try:
-            alpha_start = float(self.alpha_start_input.text().strip()) if self.alpha_start_input.text().strip() else float(self.bounds[0])
-            alpha_end = float(self.alpha_end_input.text().strip()) if self.alpha_end_input.text().strip() else float(self.bounds[1])
-            alpha_step = float(self.alpha_step_input.text().strip()) if self.alpha_step_input.text().strip() else float(self.bounds[2])
+            alpha_start = (
+                float(self.alpha_start_input.text().strip())
+                if self.alpha_start_input.text().strip()
+                else float(self.bounds[0])
+            )
+            alpha_end = (
+                float(self.alpha_end_input.text().strip())
+                if self.alpha_end_input.text().strip()
+                else float(self.bounds[1])
+            )
+            alpha_step = (
+                float(self.alpha_step_input.text().strip())
+                if self.alpha_step_input.text().strip()
+                else float(self.bounds[2])
+            )
         except ValueError:
-            QMessageBox.critical(self, "Invalid Alpha Bounds", "Alpha bounds and step must be valid numbers.")
+            QMessageBox.critical(
+                self,
+                "Invalid Alpha Bounds",
+                "Alpha bounds and step must be valid numbers.",
+            )
             return
 
         if alpha_end <= alpha_start or alpha_step <= 0:
-            QMessageBox.critical(self, "Invalid Alpha Bounds", "The bounds for alpha are invalid.")
+            QMessageBox.critical(
+                self, "Invalid Alpha Bounds", "The bounds for alpha are invalid."
+            )
             return
 
         steps = ((alpha_end - alpha_start) / alpha_step) + 1
         if steps > standards.MAX_ALPHA_POINTS:
-            QMessageBox.critical(self, "Too Many Alpha Points", f"The number of alpha points must not exceed the limit of {standards.MAX_ALPHA_POINTS}.")
+            QMessageBox.critical(
+                self,
+                "Too Many Alpha Points",
+                f"The number of alpha points must not exceed the limit of {standards.MAX_ALPHA_POINTS}.",
+            )
             return
 
         self.bounds = (alpha_start, alpha_end, alpha_step)
