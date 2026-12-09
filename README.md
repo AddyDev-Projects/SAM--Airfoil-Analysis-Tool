@@ -49,7 +49,7 @@ No Python installation is required to run the standalone build:
 1. Clone the repository:
 
 ```bash
-git clone [https://github.com/AddyDev-Projects/SAM--Airfoil-Analysis-Tool.git](https://github.com/AddyDev-Projects/SAM--Airfoil-Analysis-Tool.git)
+git clone https://github.com/AddyDev-Projects/SAM--Airfoil-Analysis-Tool.git
 cd SAM--Airfoil-Analysis-Tool
 ```
 
