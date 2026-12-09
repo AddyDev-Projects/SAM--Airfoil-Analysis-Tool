@@ -348,6 +348,33 @@ class UpdateNACA5StandardFoil(QDialog):
 
         layout = QVBoxLayout(self)
 
+        self.digit1_slider = ISliderBar(
+            minimum=1, maximum=6, default=int(self.foil_data.naca_num[0])
+        )
+        self.digit2_slider = ISliderBar(
+            minimum=1, maximum=5, default=int(self.foil_data.naca_num[1])
+        )
+        self.digit3_slider = ISliderBar(
+            minimum=0, maximum=1, default=int(self.foil_data.naca_num[2])
+        )
+        self.digit4_slider = ISliderBar(
+            minimum=0, maximum=4, default=int(self.foil_data.naca_num[3])
+        )
+        self.digit5_slider = ISliderBar(
+            minimum=0, maximum=9, default=int(self.foil_data.naca_num[4])
+        )
+
+        layout.addWidget(QLabel("First NACA Digit"))
+        layout.addWidget(self.digit1_slider)
+        layout.addWidget(QLabel("Second NACA Digit"))
+        layout.addWidget(self.digit2_slider)
+        layout.addWidget(QLabel("Third NACA Digit"))
+        layout.addWidget(self.digit3_slider)
+        layout.addWidget(QLabel("Fourth NACA Digit"))
+        layout.addWidget(self.digit4_slider)
+        layout.addWidget(QLabel("Fifth NACA Digit"))
+        layout.addWidget(self.digit5_slider)
+
         self.digit2_slider = ISliderBar(
             minimum=1, maximum=5, default=int(self.foil_data.naca_num[1])
         )
@@ -427,7 +454,8 @@ class UpdateNACA5StandardFoil(QDialog):
 
     def update_foil_data(self) -> None:
         naca_num = (
-            f"2{self.digit2_slider.slider.value()}"
+            f"{self.digit1_slider.slider.value()}"
+            f"{self.digit2_slider.slider.value()}"
             f"{self.digit3_slider.slider.value()}"
             f"{self.digit4_slider.slider.value()}"
             f"{self.digit5_slider.slider.value()}"

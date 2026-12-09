@@ -2,8 +2,6 @@
 # --- Imports for type annotations ---
 from typing import TYPE_CHECKING, cast
 
-import matplotlib.pyplot as plt
-from matplotlib.backend_bases import FigureManagerBase
 from matplotlib.backends.backend_qt import NavigationToolbar2QT
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
@@ -719,41 +717,117 @@ class PlotWidget(QWidget):
 
         self.canvas.draw_idle()
 
-    def toggle_visibility_plot(self, pos: int, value: bool | None = None) -> None:
-        """
-
-        Toggles the visibility of the plot at a given position.
-
-        Args:
-            pos (int): The index of the plot to be removed.
-            value (bool | None): The visibility of the plot. True is visible and False is hidden. If None, inverts the current visibility.
-
-        Returns:
-            None
-
-        """
-
-        if (pos > len(self.plot_data.plot_blocks) - 1) or (pos < 0):
+    def update_only_color(self, index: int, color: str) -> None:
+        if index < 0 or index >= len(self.plot_data.plot_blocks):
             return
 
-        plot_block = self.plot_data.plot_blocks[pos]
+        self.plot_data.colors[index] = color
 
-        hidden = not value if value != None else plot_block.hidden
+        for line in self.plot_data.plot_blocks[index].lines:
+            line.set_color(color)
 
-        lines = plot_block.lines
-
-        for line in lines:
-            line.set_visible(hidden)
-
-        if value == None:
-            self.plot_data.plot_blocks[pos].hidden = not hidden
-
-        else:
-            self.plot_data.plot_blocks[pos].hidden = value
-
-        self.toolbar.home()
-
+        self._refresh_legend()
         self.canvas.draw_idle()
+
+    def toggle_visibility_plot(
+        self, index: int, force_hidden: bool | None = None
+    ) -> None:
+        if index < 0 or index >= len(self.plot_data.plot_blocks):
+            return
+
+        block = self.plot_data.plot_blocks[index]
+        block.hidden = not block.hidden if force_hidden is None else force_hidden
+
+        for line in block.lines:
+            line.set_visible(not block.hidden)
+
+        self._refresh_legend()
+        self.canvas.draw_idle()
+
+    def _refresh_legend(self) -> None:
+        visible_handles = []
+        visible_labels = []
+        for idx, block in enumerate(self.plot_data.plot_blocks):
+            if not block.hidden and block.lines:
+                name = (
+                    self.plot_data.legend[idx]
+                    if idx < len(self.plot_data.legend)
+                    else ""
+                )
+                if name:
+                    visible_handles.append(block.lines[0])
+                    visible_labels.append(name)
+
+        existing_legend = self.ax.get_legend()
+        if existing_legend is not None:
+            existing_legend.remove()
+
+        if visible_handles:
+            legend = self.ax.legend(
+                visible_handles,
+                visible_labels,
+                facecolor="#20252B",
+                edgecolor="none",
+                labelcolor="white",
+                fontsize=8,
+            )
+            legend.set_zorder(10)
+
+    def open_full_plot(self) -> None:
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self.plot_data.title or "Plot View")
+        dialog.resize(900, 650)
+        dialog.setStyleSheet("background-color: #20252B;")
+
+        layout = QVBoxLayout(dialog)
+        fig = Figure(facecolor="#20252B")
+        canvas = FigureCanvasQTAgg(fig)
+        toolbar = NavigationToolbar2QT(canvas, dialog)
+        toolbar.setStyleSheet("background-color: #2B313A; color: white;")
+
+        ax = fig.add_subplot(111)
+        ax.set_facecolor("#20252B")
+        ax.tick_params(colors="white")
+        for spine in ax.spines.values():
+            spine.set_color("white")
+        ax.grid(True, color="white", alpha=0.15)
+        ax.set_title(self.plot_data.title, color="white")
+        ax.set_xlabel(self.plot_data.xlabel, color="white")
+        ax.set_ylabel(self.plot_data.ylabel, color="white")
+
+        if self.plot_data.equal_aspect:
+            ax.set_aspect("equal", adjustable="datalim")
+
+        handles = []
+        labels = []
+        for block, color, name in zip(
+            self.plot_data.plot_blocks,
+            self.plot_data.colors,
+            self.plot_data.legend,
+        ):
+            if block.hidden:
+                continue
+            first_line = None
+            for x, y in zip(block.xplots, block.yplots):
+                (line,) = ax.plot(x, y, color=color)
+                if first_line is None:
+                    first_line = line
+            if first_line is not None and name:
+                handles.append(first_line)
+                labels.append(name)
+
+        if handles:
+            ax.legend(
+                handles,
+                labels,
+                facecolor="#20252B",
+                edgecolor="none",
+                labelcolor="white",
+            )
+
+        layout.addWidget(toolbar)
+        layout.addWidget(canvas)
+        dialog.exec()
 
     def show_context_menu(self, pos) -> None:
         """
@@ -799,111 +873,6 @@ class PlotWidget(QWidget):
 
         elif action == original_zoom_action:
             self.toolbar.home()
-
-    def open_full_plot(self) -> None:
-        """
-
-        Opens a matplotlib dialog to view the plot on a larger window.
-
-        Returns:
-            None
-
-        """
-
-        if self.plot_data.plot_blocks == []:
-            return
-
-        plt.figure(figsize=(10, 6), facecolor="#20252B")
-
-        for plot_blocks, color, legend in zip(
-            self.plot_data.plot_blocks, self.plot_data.colors, self.plot_data.legend
-        ):
-            for i in range(len(plot_blocks.xplots)):
-                if i == 0:
-                    plt.plot(
-                        plot_blocks.xplots[i],
-                        plot_blocks.yplots[i],
-                        color=color,
-                        linewidth=2,
-                        label=legend,
-                    )
-
-                else:
-                    plt.plot(
-                        plot_blocks.xplots[i],
-                        plot_blocks.yplots[i],
-                        color=color,
-                        linewidth=2,
-                    )
-
-        plt.xlabel(self.plot_data.xtitle, color="white")
-
-        plt.ylabel(self.plot_data.ytitle, color="white")
-
-        plt.title(self.plot_data.title, color="white")
-
-        cast(FigureManagerBase, plt.gcf().canvas.manager).set_window_title(
-            f"Expanded View - {self.plot_data.title}"
-        )
-
-        if self.plot_data.equal_aspect:
-            plt.gca().set_aspect("equal", adjustable="datalim")
-
-        plt.axhline(0, color="gray", linewidth=0.8)
-
-        plt.axvline(0, color="gray", linewidth=0.8)
-
-        plt.tick_params(colors="white")
-
-        plt.gca().set_facecolor("#20252B")
-
-        plt.grid(True)
-
-        plt.legend()
-
-        plt.show()
-
-    def update_only_color(self, pos: int, color: str) -> None:
-        """
-
-        Updates only the color of the plot at the given index and does not redraw all the lines.
-
-        Args:
-            pos (int): The index of the plot to change.
-            color (str): The new color to use.
-
-        Returns:
-            None
-
-        """
-
-        old_lines = self.plot_data.plot_blocks[pos].lines
-
-        old_is_hidden = self.plot_data.plot_blocks[pos].hidden
-
-        self.plot_data.colors[pos] = color
-
-        plot_block = self.plot_data.plot_blocks[pos]
-
-        for line in old_lines:
-            line.remove()
-
-        plot_block.lines = []
-
-        for i in range(len(plot_block.xplots)):
-            (line,) = self.ax.plot(
-                plot_block.xplots[i], plot_block.yplots[i], color=color
-            )
-
-            plot_block.lines.append(line)
-
-            line.set_visible(not old_is_hidden)
-
-        plot_block.hidden = old_is_hidden
-
-        self.plot_data.plot_blocks[pos] = plot_block
-
-        self.canvas.draw()
 
 
 PROGRESS_DIALOG_STYLE = """

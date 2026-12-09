@@ -197,7 +197,6 @@ QScrollBar::sub-page:horizontal {
 
 
 class AnalysisWindow(QMainWindow):
-
     _open_windows: ClassVar[list["AnalysisWindow"]] = []
 
     def __init__(self, import_data: tuple[list[AirFoil], list[bool]] | None = None):
@@ -627,7 +626,11 @@ class AnalysisWindow(QMainWindow):
             self.foil_plot.remove_plot(deleted_card_index)
 
     def closeEvent(self, event):
-        if hasattr(self, "analysis_thread") and self.analysis_thread is not None and self.analysis_thread.isRunning():
+        if (
+            hasattr(self, "analysis_thread")
+            and self.analysis_thread is not None
+            and self.analysis_thread.isRunning()
+        ):
             QMessageBox.warning(
                 self,
                 "Analysis Running",
@@ -865,9 +868,11 @@ class AnalysisWindow(QMainWindow):
                 ]
             else:
                 raise ValueError("Invalid project format")
-            
+
         except (OSError, json.JSONDecodeError, ValueError, KeyError, TypeError) as exc:
-            QMessageBox.critical(self, "Load Failed", f"Could not read project file:\n{exc}")
+            QMessageBox.critical(
+                self, "Load Failed", f"Could not read project file:\n{exc}"
+            )
             return
 
         msg = QMessageBox(self)
